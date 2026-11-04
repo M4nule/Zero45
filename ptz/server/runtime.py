@@ -9,6 +9,7 @@ import multiprocessing
 import os
 import time
 from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 import numpy as np
@@ -61,8 +62,21 @@ def pool() -> ProcessPoolExecutor:
 
 
 async def run_job(fn, *args):
+    """Run fn in a solver process. If a process died (e.g. out of memory), the whole pool is unusable
+    (BrokenProcessPool) - start a fresh pool and try once more instead of failing every later job."""
+    global _POOL
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(pool(), fn, *args)
+    for attempt in (1, 2):
+        p = pool()
+        try:
+            return await loop.run_in_executor(p, fn, *args)
+        except BrokenProcessPool:
+            log.warning("solver process died - restarting the process pool (attempt %d)", attempt)
+            if _POOL is p:
+                _POOL = None
+                p.shutdown(wait=False, cancel_futures=True)
+            if attempt == 2:
+                raise
 
 
 class Runtime:

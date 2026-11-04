@@ -189,7 +189,13 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
         ph = st["phase"]
         with ui.row().classes("gap-2 items-center flex-wrap"):
             if ph == "lobby":
-                ui.button(tr("Stufe 1 starten"), on_click=lambda: (core.start_stage(st), rt.touch(), refresh())).props(
+                def start_first():
+                    if st["phase"] != "lobby":   # second host tab / double click: already started
+                        return refresh()
+                    core.start_stage(st)
+                    rt.touch()
+                    refresh()
+                ui.button(tr("Stufe 1 starten"), on_click=start_first).props(
                     "color=primary size=lg" + ("" if st["teams"] else " disable"))
                 if not st["teams"]:
                     ui.label(tr("Warte auf Teams …")).classes("ptz-muted")
@@ -219,6 +225,8 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
                 last = st["stage"] >= cfg["stages"] - 1
 
                 def nxt():
+                    if st["phase"] != "results":   # second host tab / double click: would skip a stage
+                        return refresh()
                     core.next_stage(st)
                     rt.touch()
                     refresh()

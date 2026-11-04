@@ -40,8 +40,10 @@ Spielordners das Setup einmal erneut ausführen (mit Internet) – es installier
 geändert hat. Unterstützt: Windows 10/11 (auch ARM-Laptops), macOS ab 14 mit Apple-Chip (noch nicht auf einem echten Mac getestet), Linux x86_64. Auf
 Intel-Macs und macOS 13 gibt es einige Pakete nicht fertig gebaut: dann in `pyproject.toml` die Zeile
 `no-build = true` löschen (das Setup baut sie dann selbst und braucht dafür die Xcode Command Line Tools).
-Fehlt uv, startet das Setup den offiziellen uv-Installer von Astral (feste Version 0.11.32, von
-astral.sh); er installiert uv ins Benutzerprofil (`%USERPROFILE%\.local\bin` bzw. `~/.local/bin`).
+Fehlt uv, startet das Setup den offiziellen uv-Installer von Astral (feste Version 0.13.6, von
+astral.sh); er installiert uv ins Benutzerprofil (`%USERPROFILE%\.local\bin` bzw. `~/.local/bin`). Ein älteres uv
+wird auf 0.13.6 aktualisiert (`uv self update`). Die Python-Version steht in `.python-version` (derzeit 3.13.18); uv
+lädt sie beim Setup herunter.
 
 ### 2. Spielen
 | Was | Windows | Mac/Linux |
@@ -317,10 +319,13 @@ inzwischen neuere mit Sicherheitsfixes gibt. Aktualisiert wird nur, wenn das Rep
   GitHub liest `uv.lock` und schickt eine E-Mail, wenn eine genutzte Version eine bekannte Lücke hat.
 - **Aktualisieren** (bei einer Warnung oder z. B. vor einer neuen Workshop-Saison):
   1. In `pyproject.toml` das Datum bei `exclude-newer` auf etwa eine Woche vor heute setzen (Wartezeit gegen frisch
-     veröffentlichte, möglicherweise manipulierte Versionen) und die Ausnahme bei `exclude-newer-package` entfernen
-     oder anpassen.
+     veröffentlichte, möglicherweise manipulierte Versionen) und Ausnahmen bei `exclude-newer-package`, falls vorhanden,
+     entfernen oder anpassen.
   2. `uv lock --upgrade`, danach `uv sync --frozen` und `uv run --frozen pytest` ausführen.
-  3. Eine Stufe probespielen, dann `pyproject.toml` und `uv.lock` committen.
+  3. Python: in `.python-version` die neueste 3.13-Version eintragen (`uv python list 3.13` zeigt sie; Python-
+     Sicherheitsfixes, z. B. für TLS-Zertifikate, kommen nur so an). Kennt uv sie noch nicht, uv aktualisieren und
+     `UvVersion` / `UV_VERSION` in `setup.ps1` und `setup.sh` anheben (auch mit einer Woche Wartezeit).
+  4. Eine Stufe probespielen, dann `pyproject.toml`, `uv.lock`, `.python-version` und die Setup-Skripte committen.
 
   Gibt es eine neue Version nur als Quellcode (kein fertiges Paket), bricht `uv sync` wegen `no-build = true` mit einem
   Fehler ab; dann die bisherige Version behalten (z. B. nur die übrigen Pakete mit `uv lock --upgrade-package <Paket>`
@@ -384,7 +389,7 @@ Insbesondere:
   [DATA_SOURCES.md](DATA_SOURCES.md).
 - **Software:** [PyPSA](https://pypsa.org), [linopy](https://github.com/PyPSA/linopy), [HiGHS](https://highs.dev),
   [NiceGUI](https://nicegui.io), [Plotly](https://plotly.com/python/), pandas, NumPy, [uv](https://docs.astral.sh/uv/)
-  und viele weitere Open-Source-Pakete (Lizenzen MIT, BSD, Apache, MPL).
+  und viele weitere Open-Source-Pakete (vor allem Lizenzen MIT, BSD, Apache, MPL und PSF).
 - **Entwicklung:** Manuel Lerschmacher. Code und Dokumente entstanden mit umfangreicher Unterstützung des
   KI-Assistenten Claude (Anthropic); Konzeptentscheidungen, Tests in Workshops und Verantwortung liegen beim Autor.
 

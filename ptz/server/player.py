@@ -914,6 +914,8 @@ def build_player(rt: Runtime, tid: str, solo: bool = False):
                 ui.label(tr("Das Jahr wird simuliert …")).classes("text-lg")
             elif st["phase"] == "results":
                 def nxt():
+                    if st["phase"] != "results":
+                        return refresh_all()
                     core.next_stage(st)
                     rt.touch()
                     ui_state["tab"] = "Bauen" if st["phase"] == "build" else "Verlauf"

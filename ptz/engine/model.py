@@ -360,9 +360,11 @@ def simulate(cap: dict, year: int, weather_year: int, demand_shock: float = 0.0,
         if "nb_charge" in n.links.index:
             gp, lp = m["Generator-p"], m["Link-p"]
             ne = n.links.at["nb_discharge", "efficiency"]
-            m.add_constraints(gp.sel(name="import") + ne * lp.sel(name="nb_discharge") <= cap["trade"],
-                              name="trade_in")
-            m.add_constraints(-gp.sel(name="export") + lp.sel(name="nb_charge") <= cap["trade"], name="trade_out")
+            # drop=True: the selected component names are not carried as conflicting coordinates (linopy >= 1.0)
+            imp, exp = gp.sel(name="import", drop=True), gp.sel(name="export", drop=True)
+            dis, chg = lp.sel(name="nb_discharge", drop=True), lp.sel(name="nb_charge", drop=True)
+            m.add_constraints(imp + ne * dis <= cap["trade"], name="trade_in")
+            m.add_constraints(-exp + chg <= cap["trade"], name="trade_out")
         if "flex_shift" in n.storage_units.index:
             soc = m["StorageUnit-state_of_charge"].sel(name="flex_shift")
             day_end = [h for h in range(23, HOURS, 24)]
