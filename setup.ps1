@@ -1,6 +1,13 @@
 ﻿# Zero45 – setup on Windows (once; again after every update of the game folder)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
+# Windows on ARM: several packages (e.g. the solver HiGHS, pyarrow) have no ARM64 builds, so the game uses the x64
+# Python under emulation. Newer uv versions pick the native ARM64 Python by default - request x64 explicitly.
+$nativeArch = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" -ErrorAction SilentlyContinue).PROCESSOR_ARCHITECTURE
+if ($nativeArch -eq "ARM64" -or $env:PROCESSOR_ARCHITECTURE -eq "ARM64" -or $env:PROCESSOR_ARCHITEW6432 -eq "ARM64") {
+    $env:UV_PYTHON = (Get-Content (Join-Path $PSScriptRoot ".python-version") -TotalCount 1).Trim() + "-x86_64"
+    Write-Host "Windows on ARM: using the x64 Python $env:UV_PYTHON (emulated)" -ForegroundColor Cyan
+}
 $UvVersion = "0.13.6"   # uv.lock and the Python version in .python-version need at least this uv version
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Write-Host "Installing uv $UvVersion ..." -ForegroundColor Cyan

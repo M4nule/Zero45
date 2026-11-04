@@ -43,7 +43,8 @@ Intel-Macs und macOS 13 gibt es einige Pakete nicht fertig gebaut: dann in `pypr
 Fehlt uv, startet das Setup den offiziellen uv-Installer von Astral (feste Version 0.13.6, von
 astral.sh); er installiert uv ins Benutzerprofil (`%USERPROFILE%\.local\bin` bzw. `~/.local/bin`). Ein älteres uv
 wird auf 0.13.6 aktualisiert (`uv self update`). Die Python-Version steht in `.python-version` (derzeit 3.13.18); uv
-lädt sie beim Setup herunter.
+lädt sie beim Setup herunter. Auf Windows mit ARM-Prozessor nutzen die Skripte das x64-Python (läuft emuliert), weil
+einige Pakete – z. B. der Solver HiGHS – für ARM nicht verfügbar sind.
 
 ### 2. Spielen
 | Was | Windows | Mac/Linux |

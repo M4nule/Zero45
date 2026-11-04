@@ -43,6 +43,8 @@ then builds them, which needs the Xcode Command Line Tools).
 If uv is missing, the setup runs the official uv installer of Astral (fixed version 0.13.6, from astral.sh); it installs
 uv into your user profile (`%USERPROFILE%\.local\bin` or `~/.local/bin`). An older uv is updated to 0.13.6
 (`uv self update`). The Python version is fixed in `.python-version` (currently 3.13.18); uv downloads it during setup.
+On Windows on ARM the scripts use the x64 Python (runs emulated), because some packages – e.g. the solver HiGHS –
+are not available for ARM.
 
 ### 2. Play
 | What | Windows | Mac/Linux |
