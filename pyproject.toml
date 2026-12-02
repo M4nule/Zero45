@@ -1,6 +1,6 @@
 [project]
 name = "zero45"
-version = "0.1.1"
+version = "0.2.0"
 description = "Zero45 – energy transition planning game for groups (Germany 2030–2045), PyPSA + HiGHS + NiceGUI"
 license = "GPL-2.0-or-later"
 license-files = ["LICENSE"]
