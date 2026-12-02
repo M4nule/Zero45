@@ -540,6 +540,9 @@ def build_player(rt: Runtime, tid: str, solo: bool = False):
         dlg.open()
 
     def set_ready(v: bool):
+        if st["phase"] != "build":   # stale button after the host closed the build phase
+            body.refresh()
+            return
         t = team()
         t["ready"] = v
         t["status"] = "fertig gemeldet" if v else "bearbeitet"
@@ -669,10 +672,10 @@ def build_player(rt: Runtime, tid: str, solo: bool = False):
                 with ui.card().classes("ptz-card w-full"):
                     with ui.row().classes("items-center gap-3 ptz-ctl"):
                         ui.label(tr("Kredit-Token")).classes("ptz-h3")
-                        ui.button(icon="remove", on_click=lambda: act(core.set_borrow, d["borrow"] - 1)).props(
+                        ui.button(icon="remove", on_click=lambda: act(core.set_borrow, team()["draft"]["borrow"] - 1)).props(
                             "round unelevated color=grey-4 text-color=black" + ("" if ed and d["borrow"] > 0 else " disable"))
                         ui.label(str(d["borrow"])).classes("text-2xl font-extrabold w-8 text-center")
-                        ui.button(icon="add", on_click=lambda: act(core.set_borrow, d["borrow"] + 1)).props(
+                        ui.button(icon="add", on_click=lambda: act(core.set_borrow, team()["draft"]["borrow"] + 1)).props(
                             "round unelevated color=orange-9" + ("" if ed else " disable"))
                 if st["phase"] == "build" and not solo:
                     with ui.row().classes("mt-4 items-center gap-3"):

@@ -128,6 +128,8 @@ def new_game(cfg: dict | None = None, mode: str = "server") -> dict:
 def can_join(game: dict) -> str | None:
     if game["phase"] in ("resolving", "finished"):
         return tr("Beitritt gerade nicht möglich (Spiel wird berechnet oder ist beendet).")
+    if game.get("join_closed"):
+        return tr("Die Spielleitung hat den Beitritt geschlossen.")
     if len(game["teams"]) >= game["cfg"].get("max_teams", 99):
         return tr("Das Spiel ist voll.")
     return None
@@ -669,14 +671,14 @@ def system_cost(game: dict, tid: str, cap: dict, summary: dict, pending_investme
 
 
 def points_higher_better(value: float, thresholds: list) -> int:
-    for i, th in enumerate(thresholds):
+    for i, th in enumerate(thresholds[:5]):   # values for 5, 4, 3, 2, 1 points
         if value >= th:
             return 5 - i
     return 0
 
 
 def points_lower_better(value: float, thresholds: list) -> int:
-    for i, th in enumerate(thresholds):
+    for i, th in enumerate(thresholds[:5]):
         if value <= th:
             return 5 - i
     return 0
@@ -884,6 +886,10 @@ def finish_resolution(game: dict):
 
 
 def next_stage(game: dict):
+    for t in game["teams"].values():
+        if t["status"] == "Fehler":   # stage not booked: influence tokens bought in it were never paid
+            t["influence_tokens"] -= t["draft"]["influence_bought"]
+            t["draft"]["influence_bought"] = 0
     if game["stage"] >= game["cfg"]["stages"] - 1:
         game["phase"] = "finished"
         return

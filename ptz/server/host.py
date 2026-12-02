@@ -3,6 +3,7 @@
 """Host (game leader) pages: settings window, lobby with QR code, stage control, dashboard."""
 from __future__ import annotations
 
+import asyncio
 import copy
 import csv
 import html
@@ -150,9 +151,14 @@ def settings_form(on_create, solo: bool = False):
 
 def _set_list(target, key, text):
     try:
-        target[key] = [float(x) for x in str(text).replace(";", ",").split(",") if x.strip()]
+        values = [float(x) for x in str(text).replace(";", ",").split(",") if x.strip()]
     except ValueError:
         ui.notify(tr("Bitte nur Zahlen, durch Kommas getrennt"), type="warning")
+        return
+    if not values or len(values) > 5:
+        ui.notify(tr("Bitte 1 bis 5 Werte angeben (für 5, 4, 3, 2, 1 Punkte)."), type="warning")
+        return
+    target[key] = values
 
 
 # ----------------------------------------------------------------------------- dashboard
@@ -221,32 +227,64 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
                 done, tot = rt.resolve_progress
                 ui.spinner(size="lg")
                 ui.label(tr("Berechne Stufe … {0}/{1} Teams", done, tot)).classes("text-lg")
+            elif ph == "results" and rt.lock.locked():   # failed teams are being calculated again
+                done, tot = rt.resolve_progress
+                ui.spinner(size="lg")
+                ui.label(tr("Berechne Stufe … {0}/{1} Teams", done, tot)).classes("text-lg")
             elif ph == "results":
                 last = st["stage"] >= cfg["stages"] - 1
+                failed = rt.failed_teams()
 
                 def nxt():
-                    if st["phase"] != "results":   # second host tab / double click: would skip a stage
+                    if st["phase"] != "results" or rt.lock.locked():   # second host tab / double click / retry running
                         return refresh()
                     core.next_stage(st)
                     rt.touch()
                     refresh()
+
+                async def retry():
+                    job = asyncio.create_task(rt.retry_failed())
+                    await asyncio.sleep(0)   # let the job take the lock, so the controls show the progress
+                    refresh()
+                    await job
+                    refresh()
+                if failed:
+                    names = ", ".join(st["teams"][t]["name"] for t in failed)
+                    ui.button(tr("Fehlgeschlagene Teams neu berechnen ({0})", len(failed)), icon="refresh",
+                                          on_click=retry).props("color=negative size=lg")
+                    ui.label(tr("Berechnung fehlgeschlagen: {0}. Ohne Neuberechnung bekommen diese Teams für die Stufe keine Punkte.", names)
+                             ).classes("text-red-700")
                 ui.button(tr("Spiel beenden & Siegerehrung") if last else tr("Stufe {0} starten", st['stage'] + 2),
-                          on_click=nxt).props("color=primary size=lg")
+                          on_click=nxt).props("color=primary size=lg" + (" outline" if failed else ""))
             elif ph == "finished":
                 ui.label(tr("🏆 Spiel beendet")).classes("text-xl font-bold")
+            if ph != "finished":
+                closed = st.get("join_closed", False)
+
+                def toggle_join():
+                    st["join_closed"] = not st.get("join_closed", False)
+                    rt.touch()
+                    refresh()
+                ui.button(tr("Beitritt öffnen") if closed else tr("Beitritt schließen"),
+                          icon="lock_open" if closed else "lock", on_click=toggle_join).props("outline").tooltip(
+                    tr("Neue Teams können beitreten.") if closed else tr("Danach können keine neuen Teams beitreten. Angemeldete Teams spielen weiter."))
             ui.button(tr("Regeln zeigen"), icon="menu_book",
                       on_click=lambda: ui.navigate.to(f"/regeln?pin={st['pin']}", new_tab=True)).props("outline")
             ui.button(tr("Ergebnisse als CSV"), icon="download", on_click=export_csv).props("flat")
 
     @ui.refreshable
     def lobby_box():
-        if st["phase"] != "lobby" and st["stage"] > 0:
+        if st["phase"] != "lobby" and st["stage"] > 0:   # later stages: only a short line for teams joining late
+            if join_urls and st["phase"] != "finished" and not st.get("join_closed"):
+                ui.label(f"{tr('Beitreten')}: {join_urls[0]}/join{SEP}PIN {st['pin']}").classes("ptz-muted")
             return
         with ui.card().classes("w-full ptz-card"):
             with ui.row().classes("items-center gap-6 flex-wrap"):
                 url = f"{join_urls[0]}/join?pin={st['pin']}" if join_urls else f"/join?pin={st['pin']}"
                 ui.html(qr_svg(url)).classes("w-56 h-56")
                 with ui.column():
+                    if st.get("join_closed"):
+                        ui.label(tr("Beitritt geschlossen")).classes("text-lg font-bold text-red-700")
                     ui.label(tr("Beitreten: QR-Code scannen oder Adresse öffnen")).classes("text-lg font-bold")
                     for u in join_urls:
                         ui.label(f"{u}/join{SEP}PIN {st['pin']}").classes("text-2xl font-mono")
@@ -256,7 +294,7 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
         rows = []
         for t in st["teams"].values():
             limit = cfg["simulations_per_stage"] + t.get("sims_extra", 0)
-            rows.append({"id": t["id"], "name": t["name"], "status": tr(t["status"]) + (" ✔" if t.get("ready") else ""),
+            rows.append({"id": t["id"], "name": t["name"], "ip": rt.ips.get(t["id"], ""), "status": tr(t["status"]) + (" ✔" if t.get("ready") else ""),
                          "sims": f"{t['sims_used']}/{limit}",
                          "token": core.tokens_left(st, t["id"]) if st["phase"] == "build" else "",
                          "punkte": core.total_points(t)})
@@ -274,7 +312,7 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
               <q-btn dense flat size="sm" icon="add" @click="$parent.$emit('extra', props.row.id)" title="TITLE"/>
             </q-td>""".replace("TITLE", tr("+1 Simulation")).replace("MINUS", tr("−1 Simulation")))
         tbl.add_slot("body-cell-name", """
-            <q-td :props="props">{{ props.value }}
+            <q-td :props="props" :title="props.row.ip">{{ props.value }}
               <q-btn dense flat size="sm" icon="delete" color="grey" @click="$parent.$emit('remove', props.row.id)"
                      title="TITLE"/>
             </q-td>""".replace("TITLE", tr("Team entfernen")))

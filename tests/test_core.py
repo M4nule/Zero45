@@ -58,6 +58,7 @@ def test_coal_phaseout_cap(game):
 
 def test_stage_result_updates_state(game):
     g, tid = game
+    g["cfg"]["learning_sd_factor"] = 0.0   # learning draw uses the random team id: no spread, so the test is stable
     core.change_build(g, tid, "onwind", 4)
     core.set_keep(g, tid, "coal", 0)
     before = g["teams"][tid]["cap"]["onwind"]

@@ -13,3 +13,6 @@ presets/*
 
 # raw input data (~1.4 GB, see DATA_SOURCES.md)
 raw/
+
+# working notes, not part of the game
+Claude outputs/

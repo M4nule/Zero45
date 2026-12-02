@@ -1441,4 +1441,26 @@ EN = {
         "−2 min",
     "Spielidee nach „Path to Zero“ von Jesse D. Jenkins und dem Princeton ZERO Lab · Freie Software (GPL-2.0-or-later) · Lernspiel, keine Prognose":
         "Game idea based on “Path to Zero” by Jesse D. Jenkins and the Princeton ZERO Lab · Free software (GPL-2.0-or-later) · Learning game, not a forecast",
+    "Zu viele falsche PINs. Bitte eine Minute warten.":
+        "Too many wrong PINs. Please wait a minute.",
+    "Die Spielleitung hat den Beitritt geschlossen.":
+        "The game master has closed joining.",
+    "Server endet automatisch um {0} Uhr":
+        "Server stops automatically at {0}",
+    "Beitritt öffnen":
+        "Open joining",
+    "Beitritt schließen":
+        "Close joining",
+    "Beitritt geschlossen":
+        "Joining closed",
+    "Neue Teams können beitreten.":
+        "New teams can join.",
+    "Danach können keine neuen Teams beitreten. Angemeldete Teams spielen weiter.":
+        "After this no new teams can join. Teams already in the game keep playing.",
+    "Fehlgeschlagene Teams neu berechnen ({0})":
+        "Recalculate failed teams ({0})",
+    "Berechnung fehlgeschlagen: {0}. Ohne Neuberechnung bekommen diese Teams für die Stufe keine Punkte.":
+        "Calculation failed: {0}. Without a recalculation these teams get no points for this stage.",
+    "Bitte 1 bis 5 Werte angeben (für 5, 4, 3, 2, 1 Punkte).":
+        "Please enter 1 to 5 values (for 5, 4, 3, 2, 1 points).",
 }

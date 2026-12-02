@@ -40,11 +40,14 @@ game folder, run the setup once more (with internet) – it then only installs w
 Supported: Windows 10/11 (also on ARM laptops), macOS 14 or newer on Apple Silicon (not yet tested on a real Mac), Linux x86_64. On Intel Macs and
 macOS 13, a few packages are not available pre-built: delete the line `no-build = true` in `pyproject.toml` (the setup
 then builds them, which needs the Xcode Command Line Tools).
-If uv is missing, the setup runs the official uv installer of Astral (fixed version 0.13.6, from astral.sh); it installs
-uv into your user profile (`%USERPROFILE%\.local\bin` or `~/.local/bin`). An older uv is updated to 0.13.6
-(`uv self update`). The Python version is fixed in `.python-version` (currently 3.13.18); uv downloads it during setup.
-On Windows on ARM the scripts use the x64 Python (runs emulated), because some packages – e.g. the solver HiGHS –
-are not available for ARM.
+If uv is missing, the setup installs uv 0.13.6 from its GitHub release into your user profile
+(`%USERPROFILE%\.local\bin` or `~/.local/bin`), checked against a fixed SHA-256 checksum: on Windows the uv download
+itself, on Mac/Linux the official installer of that release (which checks the uv download). An older uv is updated to
+0.13.6 (`uv self update`). The Python version is fixed in `.python-version` (currently 3.13.18); uv downloads it during setup.
+On Windows on ARM the game runs natively with the ARM64 Python. Two packages that PyPSA only needs for reading and
+writing files (pyarrow, pyogrio) have no ARM64 builds and are left out there; the game does not use them. If something
+does not work natively: `powershell -ExecutionPolicy Bypass -File .\setup.ps1 -X64` installs the x64 Python instead
+(runs emulated, slower); a later setup without `-X64` switches back.
 
 ### 2. Play
 | What | Windows | Mac/Linux |
@@ -56,7 +59,9 @@ are not available for ARM.
 The single-player game is only available in local mode – so in network mode teams cannot start their own
 games and use up computing power.
 
-Options: `-Port 8000` / `--port 8000`, `-Password secret` / `--password secret`, `-Workers 3` / `--workers 3`.
+Options: `-Port 8000` / `--port 8000`, `-Workers 3` / `--workers 3`. Network mode: `-Bind <IP>` / `--bind <IP>`,
+`-NoFirewall` / `--no-firewall`, `-MaxHours 8` / `--max-hours 8` – see
+[Network and security](#network-and-security-on-the-game-day).
 
 If Windows refuses to run the script ("running scripts is disabled on this system" or a security warning for downloaded
 files), start it like the setup: `powershell -ExecutionPolicy Bypass -File .\start_spiel.ps1` (applies to this call
@@ -68,21 +73,27 @@ memory and 3 cores or more there are at least 2. To force more: `.\start_spiel.p
 short, Windows swaps to disk and it gets slower, but nothing is lost. The game server itself runs in addition to these
 processes. If the port is taken, the game automatically uses the next free one and shows it.
 
-**Game master:** in network mode, the page `/host` only opens on the game master's computer
-itself (projector laptop). It is blocked for phones in the Wi-Fi. To run the game master page from
-another device: `-HostRemote` / `--host-remote` – then be sure to set your own password
-(`-Password <your own>`), because the default password `energiewende` is written in this guide.
+**Game master:** in network mode the game master page `/host` opens automatically in the browser of the game
+master's computer (projector laptop) and only works there – phones in the Wi-Fi are refused. The default password is
+`energiewende`. Your own: before the start `$env:PTZ_PASSWORD = "secret"` (PowerShell) or
+`export PTZ_PASSWORD='secret'` (Mac/Linux); `-Password` / `--password` also works, but ends up in the command history.
+To run the game master page from another device: `-HostRemote` / `--host-remote` – only with your own password (the
+game does not start with the default password then). The password then travels unencrypted through the network, so
+use it only for the game. A login is valid until the server stops; after a restart the game master logs in again.
 
-At start-up the window shows the addresses, e.g.:
+At start-up the window shows the network and the addresses, e.g.:
 ```
-This computer:    http://localhost:8000
-Mode:             network (teams in the Wi-Fi)
-In the network:   http://192.168.1.23:8000/join   [WLAN]
-In the network:   http://172.20.80.1:8000/join   [vEthernet (WSL)]   (virtual adapter/VPN – usually not for teams)
-Game master:      http://localhost:8000/host   password: energiewende   (this computer only)
-Other devices cannot connect?  See "Network tips" in the README (firewall, private network).
+Firewall: please confirm the Windows prompt (administrator rights). It opens the game port only for this network, ...
+Firewall: port 8000 open for 192.168.43.0/24 on 'WLAN' while the game runs.
+──────────────────────────────────────────────────
+Mode:             network – teams in 'AndroidAP' (192.168.43.0/24)
+Teams:            http://192.168.43.12:8000/join   (QR code on the game master page)
+Game master:      http://192.168.43.12:8000/host   (this computer only)
+Password:         energiewende (default)
+Stops at:         18:30 (--max-hours; 0 = never)
+Teams cannot connect?  See "Network and security" in the README.
 ```
-Give the teams the `/join` address of the Wi-Fi adapter (or show the QR code in the lobby).
+The teams scan the QR code on the game master page or open the `/join` address.
 
 ### Language: German or English
 At the bottom left of every page, the **EN / DE** button switches the language – per browser, without internet. The
@@ -93,7 +104,7 @@ game; numbers and scoring are identical. The game master (host page) has its own
 
 ## How a game round works
 
-1. The **game master** opens `/host` on the projector computer, logs in and sets timer, simulations
+1. The game master page `/host` opens on the projector computer; the **game master** logs in and sets timer, simulations
    per stage, budget, chance etc. in the **settings window** (can be saved as a preset) → "Create game".
 2. The lobby shows a **QR code and PIN**. Teams scan with their phone or open `/join`, enter
    the PIN and a team name.
@@ -109,6 +120,9 @@ game; numbers and scoring are identical. The game master (host page) has its own
 4. The game master ends the build phase (nothing happens automatically). Then the **same**
    random events are drawn for **all teams** (weather year, demand, disaster) and every
    portfolio is simulated.
+   If the calculation fails for a team (e.g. too little memory), the game master page shows
+   **Recalculate failed teams** – with the same events as for everyone else. Without it, these teams get no points for
+   the stage. A single calculation stops after 10 minutes at the latest.
 5. **Results**: ranking, points per category, electricity mix and fleet comparison on the projector; every
    team sees its details with a chart and jump marks (dark doldrums, supply gap …) and a
    💡 tip: what cost the most points (e.g. the largest CO₂ source) and what changes in the next stage.
@@ -251,28 +265,93 @@ needed for the game.
 
 ---
 
-## Network tips for the game day
-- **Other devices cannot connect?** Most common causes:
-  1. Windows firewall prompt cancelled at the first start → Windows blocks Python. Fix: Control Panel → Windows
-     Defender Firewall → "Allow an app or feature through Windows Defender Firewall" → "Change settings" → tick
-     **Private** for the "python" entries (the ones in the uv folder of your user profile).
-  2. The Wi-Fi is classified as "Public" in Windows. Fix (only for your own Wi-Fi/hotspot): Settings → Network &
-     Internet → properties of the network → "Private network". The start script warns when a network is "Public".
-  3. Wrong address: VPN active or virtual adapters (WSL, Hyper-V, VirtualBox). The
-     start-up output shows the adapter name for every address – take the Wi-Fi address.
-  4. The Wi-Fi itself isolates devices from each other (guest Wi-Fi, eduroam, corporate Wi-Fi) → own
-     router or phone hotspot.
-- Most reliable: **own router or phone hotspot**, game master computer and all teams
-  in the same Wi-Fi. University/guest Wi-Fi networks (e.g. eduroam) often block connections between devices.
-- At the first start Windows asks about the firewall → "Allow access" **only for private
-  networks** (not "public"). If necessary, in PowerShell as administrator:
-  `New-NetFirewallRule -DisplayName "Zero45 8000" -Direction Inbound -Protocol TCP -LocalPort 8000 -Profile Private -Action Allow`
-  and remove it again after the game day: `Remove-NetFirewallRule -DisplayName "Zero45 8000"`.
-  Classify your own hotspot/router network as "Private" in Windows.
-- Computing power: one year takes approx. 10–20 s per team; several teams run in parallel on all
-  processor cores (up to ~1.2 GB of memory per calculation; the game limits the number of parallel
-  calculations automatically by cores and free memory). A laptop with 8 cores and 16 GB handles
-  ~10 teams in a few minutes.
+## Network and security on the game day
+The game runs on your computer; the teams open it in the browser. While the game runs, every device in the same
+network can reach your computer. So: a network with only the participants in it, and only the game port open.
+**Do not switch the network to "Private" in Windows** – then everything ever allowed for private networks (e.g. file
+sharing) is open to everyone in it. The game works in "Public" networks.
+
+**1. Choose the network**
+
+| Network | Suitability |
+|---|---|
+| Travel router with client isolation (e.g. OpenWrt "Isolate clients"), game computer connected by cable | best: teams reach only the game, not each other |
+| Your own phone hotspot | good for small groups; the teams' devices can reach each other; mind the phone's device limit |
+| Home network | fine for family and friends |
+| Company or university network | only with your IT's approval; often devices cannot reach each other at all (guest Wi-Fi, eduroam) |
+
+Own hotspot or router: a password just for the game; switch it off afterwards and change the password before the
+next time.
+
+**2. Start** – in network mode the start script
+- asks which network the teams are in if the computer is in several (e.g. hotspot and company Wi-Fi). The game then
+  listens only in that network and cannot be reached from the others; the QR code shows that address.
+- warns about "Private" networks, very large networks and VPN adapters, and asks before starting in a company network.
+- **Windows:** asks for administrator rights once (Windows prompt). Then it opens the game port in the firewall only for
+  this network and only for the game's Python, and removes the rule again when the game ends (Ctrl+C or window
+  closed). It also removes firewall blocks for the game's Python, which Windows creates when its firewall prompt is
+  cancelled.
+- **Linux** with ufw or firewalld: the same via `sudo` (asks for your password once). Without an active firewall nothing
+  is changed.
+- **macOS:** the macOS firewall only knows programs, not networks. If it asks whether Python may accept incoming
+  connections, click "Allow" (after the game you can remove Python again: System Settings → Network → Firewall →
+  Options).
+- stops the server automatically after 8 hours (`-MaxHours` / `--max-hours`, `0` = never), so a forgotten server
+  does not stay reachable.
+
+**3. During the game:** when all teams have joined, click **Close joining** on the game master page – then nobody else
+can join (teams already in keep playing; you can reopen it). Hovering over a team name shows the address of its
+device; remove unknown teams with the bin icon. Wrong PINs are slowed down (10 per minute and device).
+
+**4. After the game:** Ctrl+C in the game window – the firewall rule disappears with it. Switch off the hotspot. The
+folder `games/` keeps the game states with the team names (for the ranking after a restart): save or delete them after
+the workshop.
+
+**Recommended once on Windows if people you do not know are in the network** (PowerShell as administrator; may stay
+like this): turn off the old name lookups LLMNR and NetBIOS. Through them, other devices in the network can obtain
+your Windows password hash. Applies to all network adapters; old file shares that are only found by their name may
+then need their IP address.
+```powershell
+New-Item "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient" -Force | Out-Null
+Set-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient" -Name EnableMulticast -Value 0 -Type DWord
+Get-CimInstance Win32_NetworkAdapterConfiguration -Filter "IPEnabled=True" | Invoke-CimMethod -MethodName SetTcpipNetbios -Arguments @{ TcpipNetbiosOptions = [uint32]2 }
+```
+Also: Windows updates installed, the game started as a normal user (not "Run as administrator"), other programs that
+accept connections (remote desktop, file sharing, other development servers) closed.
+
+**Doing it by hand** (`-NoFirewall` / `--no-firewall`): the game changes nothing in the firewall and prints the commands
+for the chosen network instead. Windows (PowerShell as administrator, in the game folder):
+```powershell
+.\firewall.ps1 -Port 8000 -Interface "WLAN" -RemoteAddress 192.168.43.0/24   # open (stays until -Off)
+.\firewall.ps1 -Off                                                         # close after the game
+```
+Linux: `sudo ufw allow in on <interface> from <network> to <IP> port 8000 proto tcp`, afterwards
+`sudo ufw delete allow …` (firewalld: `firewall-cmd --add-rich-rule=…`; the game prints the exact commands). Never run
+`Remove-NetFirewallRule` without `-DisplayName` or `-Name`: without them it deletes **all** firewall rules.
+
+**Teams cannot connect?**
+1. The window shows a firewall warning or "not confirmed" → start again and confirm the Windows prompt, or open the
+   port by hand (above).
+2. Wrong network: the QR code shows an address from another network → start with `-Bind <IP>` / `--bind <IP>`.
+3. VPN active (e.g. NordVPN, company VPN) → disconnect; some VPNs hide the computer in the local network.
+4. The network keeps devices apart (guest Wi-Fi, eduroam, company Wi-Fi) → own hotspot or router.
+5. Company laptop without administrator rights, or the IT manages the firewall (the window says so) → ask your IT or
+   use another computer.
+6. "Invalid HTTP request received" in the window is harmless – a browser tried HTTPS. Type the address with `http://`.
+7. "Invalid host header": the game only answers to its IP address (and `localhost` on the game computer) – use the
+   address from the window or the QR code, not a computer name.
+
+**Note for the teams** (e.g. on a slide):
+- Only a browser is needed, nothing to install. If Windows asks whether the computer should be discoverable in this
+  network: **No**.
+- A made-up team name – no real names, never a password.
+- "No internet" in the game network is normal; briefly switch off other Wi-Fi networks that connect automatically.
+- Use the device only for the game while connected, and never click through a security warning. Afterwards "forget"
+  the network.
+
+**Computing power:** one year takes approx. 10–20 s per team; several teams run in parallel on all processor cores (up
+to ~1.2 GB of memory per calculation; the game limits the number of parallel calculations automatically by cores and
+free memory). A laptop with 8 cores and 16 GB handles ~10 teams in a few minutes.
 
 ## Security (short version)
 - **Installation:** all of the roughly 100 packages come from PyPI and are installed with `uv sync --frozen` exactly in the
@@ -288,10 +367,16 @@ needed for the game.
   no account is created. Only a session cookie is stored (team membership and language).
   Team names are cleaned and shown as text everywhere.
 - **Game master computer:** the server only provides the game pages (no file sharing,
-  no uploads, no commands). In network mode it can be reached by everyone in the same Wi-Fi –
-  therefore use your own hotspot/router network and stop the server after the game (Ctrl+C).
-- The connection is unencrypted (HTTP in the local network). So do not use real names or
-  passwords as team names.
+  no uploads, no commands). In network mode it listens only in the chosen network. On Windows and Linux the start
+  script opens only the game port, only for that network and only while the game runs; on macOS the firewall can only
+  allow Python as a whole, and with `-NoFirewall` you manage the firewall yourself. Everyone in that network can reach
+  the game – therefore use your own hotspot/router network and close joining once all teams are in (see
+  [Network and security](#network-and-security-on-the-game-day)).
+- **Administrator rights for the firewall (Windows):** `firewall.ps1` runs with administrator rights from the game
+  folder. Anything that can change files in your user profile could change it beforehand – as with every script you
+  run as administrator. If you do not want that: `-NoFirewall` and a firewall rule set up once by hand.
+- The connection is unencrypted (HTTP in the local network); in your own Wi-Fi only its password (WPA2/WPA3) protects
+  it from outside. So do not use real names or passwords as team names.
 
 ## For developers
 ```
@@ -300,12 +385,14 @@ ptz/data/        Data pipeline (build_inputs.py) and processed data
 ptz/engine/      PyPSA model (model.py): dispatch, imports/exports, key figures
 ptz/game/        Game rules, chance, ageing, points (core.py); runner.py (simulation, hints)
 ptz/server/      Web interface (NiceGUI): app.py (start, pages), runtime.py (game states,
-                 parallel simulation), host.py, player.py, rules.py (/regeln), charts.py, theme.py
+                 parallel simulation), host.py, player.py, rules.py (/regeln), charts.py, theme.py,
+                 netsetup.py (network mode: choice of network, warnings, firewall)
+firewall.ps1     Windows firewall rule for the game port (run by the start script, or by hand)
 ptz/i18n.py      Language switch: tr("German text {0}", value) translates at display time; English in i18n_en.py
                  (key = original German text). New text → add it to i18n_en.py; tests/test_i18n.py
                  reports missing translations.
 ptz/calibration/ Bots for calibration
-tests/           uv run --frozen pytest
+tests/           uv run --frozen pytest   (test_network.py, test_resolution.py: network mode, recalculation)
 ```
 Code comments, console output, setup and network scripts are in English; the web interface switches between German and English. The German texts in `tr("…")` and in the label tables are the translation keys and must not be translated.
 The Python package is called `ptz` for historical reasons (working title of the project).
@@ -359,8 +446,9 @@ problems, or decisions based on the game's results.
 
 Please note in particular:
 - The setup installs software (uv, a Python version and about 100 packages from PyPI) into the game folder and into
-  your user profile. It needs no administrator rights.
-- If you create a firewall rule by hand (see "Network tips"), remove it again after the game day.
+  your user profile. It needs no administrator rights. In network mode the start script asks for them once to open the
+  game port in the firewall and removes the rule when the game ends; with `-NoFirewall` it changes nothing.
+- If you open the firewall by hand (`-NoFirewall`), close it again after the game (`.\firewall.ps1 -Off`).
 - While the game runs, every device in the same network can reach the game pages, and the connection is unencrypted.
   Use your own router or hotspot and stop the server after the game.
 - A simulation needs up to ~1.2 GB of memory per process; on weak laptops reduce the number of processes (`-Workers`).

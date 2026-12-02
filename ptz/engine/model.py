@@ -36,6 +36,9 @@ logging.getLogger("pypsa").setLevel(logging.ERROR)
 logging.getLogger("linopy").setLevel(logging.ERROR)
 
 PKG = Path(__file__).resolve().parents[1]
+# A year normally solves in 5-60 s. A solve that hangs must not block the stage forever: after this time HiGHS stops,
+# simulate() raises, the team gets the status "Fehler" and the host can calculate it again.
+SOLVER_TIME_LIMIT = 600.0   # seconds
 PROCESSED = PKG / "data" / "processed"
 ASSUMPTIONS = PKG / "config" / "assumptions.yaml"
 HOURS = 8760
@@ -375,8 +378,10 @@ def simulate(cap: dict, year: int, weather_year: int, demand_shock: float = 0.0,
     with _quiet_stdout():
         status, cond = n.optimize(solver_name="highs", include_objective_constant=False, io_api="direct",
                                   extra_functionality=extra_constraints,
-                                  solver_options={"log_to_console": False, "output_flag": False})
-    if status != "ok":
+                                  solver_options={"log_to_console": False, "output_flag": False,
+                                                  "time_limit": SOLVER_TIME_LIMIT})
+    # linopy reports a stop at the time limit as status "ok" (with an unusable solution): check the condition too
+    if status != "ok" or str(cond) in ("time_limit", "iteration_limit", "terminated_by_limit"):
         raise RuntimeError(f"Optimisation failed: {status} / {cond}")
     t_solve = time.time() - t0
     res = _results(n, cap, year, demand, pr, mc, t_solve, tp)

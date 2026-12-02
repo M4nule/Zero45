@@ -18,8 +18,9 @@ dependencies = [
     "qrcode>=7.4",
     "plotly>=5.20",
     "psutil>=5.9",
-    # Windows on ARM runs the x64 Python under emulation: Polars' default runtime needs AVX2 and its CPU check
-    # fails there; the "compat" runtime (SSE4.2 only) is preferred automatically when installed.
+    # Windows: x64 Python under emulation on ARM laptops (setup.ps1 -X64): Polars' default runtime needs AVX2 and its
+    # CPU check fails there; the "compat" runtime (SSE4.2 only) is preferred automatically when installed. The emulated
+    # x64 Python reports the machine as ARM64, so the marker cannot tell it apart from the native ARM64 Python.
     "polars-runtime-compat==2.1.0; sys_platform == 'win32'",
 ]
 
@@ -31,16 +32,29 @@ package = false
 # uv.lock and Python 3.13.18 (.python-version) need this uv; the setup scripts update an older uv
 required-version = ">=0.13.6"
 # Only install pre-built packages (wheels): never build a package from source during installation, so no package code
-# runs at install time. All packages in uv.lock have wheels for Windows, macOS and Linux.
+# runs at install time. All packages in uv.lock have wheels for Windows (x64 and ARM64), macOS and Linux.
 no-build = true
 # Use uv's own Python build, not a system/Microsoft-Store Python (Store Python behaves differently with the
 # Windows firewall and app sandboxing). uv downloads it once during setup.
 python-preference = "only-managed"
 # Supply-chain cooldown: only package versions that have been public for at least a week when locking.
 # Freshly published (possibly compromised) releases are usually found and removed within days.
-exclude-newer = "2026-10-28T00:00:00Z"
+exclude-newer = "2026-11-25T00:00:00Z"
 # netcdf4 1.7.5 wheels need macOS 15 (1.7.4: macOS 13 Intel / 14 Apple Silicon); keep 1.7.4 for older Macs
 constraint-dependencies = ["netcdf4<1.7.5"]
+# Windows on ARM runs natively (ARM64 Python). pyarrow and pyogrio have no Windows ARM64 builds; PyPSA and geopandas
+# only need them to read and write Parquet and geodata files, which the game does not use - leave them out there.
+override-dependencies = [
+    "pyarrow; sys_platform != 'win32' or platform_machine != 'ARM64'",
+    "pyogrio>=0.8; sys_platform != 'win32' or platform_machine != 'ARM64'",
+]
+# Fail when locking if a package has no pre-built wheel for one of these platforms (Python from .python-version)
+required-environments = [
+    "python_version == '3.13' and sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "python_version == '3.13' and sys_platform == 'win32' and platform_machine == 'ARM64'",
+    "python_version == '3.13' and sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "python_version == '3.13' and sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
 
 [tool.pytest.ini_options]
 markers = ["slow: runs the solver"]

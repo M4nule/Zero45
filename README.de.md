@@ -40,11 +40,14 @@ Spielordners das Setup einmal erneut ausführen (mit Internet) – es installier
 geändert hat. Unterstützt: Windows 10/11 (auch ARM-Laptops), macOS ab 14 mit Apple-Chip (noch nicht auf einem echten Mac getestet), Linux x86_64. Auf
 Intel-Macs und macOS 13 gibt es einige Pakete nicht fertig gebaut: dann in `pyproject.toml` die Zeile
 `no-build = true` löschen (das Setup baut sie dann selbst und braucht dafür die Xcode Command Line Tools).
-Fehlt uv, startet das Setup den offiziellen uv-Installer von Astral (feste Version 0.13.6, von
-astral.sh); er installiert uv ins Benutzerprofil (`%USERPROFILE%\.local\bin` bzw. `~/.local/bin`). Ein älteres uv
-wird auf 0.13.6 aktualisiert (`uv self update`). Die Python-Version steht in `.python-version` (derzeit 3.13.18); uv
-lädt sie beim Setup herunter. Auf Windows mit ARM-Prozessor nutzen die Skripte das x64-Python (läuft emuliert), weil
-einige Pakete – z. B. der Solver HiGHS – für ARM nicht verfügbar sind.
+Fehlt uv, installiert das Setup uv 0.13.6 aus dessen GitHub-Release ins Benutzerprofil (`%USERPROFILE%\.local\bin`
+bzw. `~/.local/bin`), geprüft gegen eine feste SHA-256-Prüfsumme: unter Windows der uv-Download selbst, auf Mac/Linux
+der offizielle Installer dieses Releases (der den uv-Download prüft). Ein älteres uv wird auf 0.13.6 aktualisiert
+(`uv self update`). Die Python-Version steht in `.python-version` (derzeit 3.13.18); uv
+lädt sie beim Setup herunter. Auf Windows mit ARM-Prozessor läuft das Spiel nativ mit dem ARM64-Python. Zwei Pakete,
+die PyPSA nur zum Lesen und Schreiben von Dateien braucht (pyarrow, pyogrio), gibt es dort nicht und werden weggelassen;
+das Spiel nutzt sie nicht. Klappt etwas nativ nicht: `powershell -ExecutionPolicy Bypass -File .\setup.ps1 -X64`
+installiert stattdessen das x64-Python (läuft emuliert, langsamer); ein späteres Setup ohne `-X64` wechselt zurück.
 
 ### 2. Spielen
 | Was | Windows | Mac/Linux |
@@ -56,7 +59,9 @@ einige Pakete – z. B. der Solver HiGHS – für ARM nicht verfügbar sind.
 Das Einzelspiel gibt es nur im lokalen Modus – im Netzwerk-Modus können Teams so keine eigenen
 Spiele starten und Rechenleistung belegen.
 
-Optionen: `-Port 8000` / `--port 8000`, `-Password geheim` / `--password geheim`, `-Workers 3` / `--workers 3`.
+Optionen: `-Port 8000` / `--port 8000`, `-Workers 3` / `--workers 3`. Netzwerk-Modus: `-Bind <IP>` / `--bind <IP>`,
+`-NoFirewall` / `--no-firewall`, `-MaxHours 8` / `--max-hours 8` – siehe
+[Netzwerk und Sicherheit](#netzwerk-und-sicherheit-am-spieltag).
 
 Verweigert Windows das Skript („Die Ausführung von Skripts ist auf diesem System deaktiviert“ oder Sicherheitswarnung
 für heruntergeladene Dateien), wie beim Setup starten: `powershell -ExecutionPolicy Bypass -File .\start_spiel.ps1`
@@ -68,21 +73,28 @@ Arbeitsspeicher und 3 Kernen sind es mindestens 2. Mehr erzwingen: `.\start_spie
 Speicher dann nicht, lagert Windows aus und es wird langsamer, aber nichts geht verloren.
 Ist der Port belegt, nimmt das Spiel automatisch den nächsten freien und zeigt ihn an.
 
-**Spielleitung:** Die Seite `/host` öffnet sich im Netzwerk-Modus nur am Spielleitungs-Rechner
-selbst (Beamer-Laptop). Von Handys im WLAN ist sie gesperrt. Soll die Spielleitung von einem
-anderen Gerät aus laufen: `-HostRemote` / `--host-remote` – dann unbedingt ein eigenes Passwort
-setzen (`-Password <eigenes>`), denn das Standard-Passwort `energiewende` steht in dieser Anleitung.
+**Spielleitung:** Im Netzwerk-Modus öffnet sich die Spielleitungs-Seite `/host` automatisch im Browser des
+Spielleitungs-Rechners (Beamer-Laptop) und funktioniert nur dort – Handys im WLAN werden abgewiesen. Das
+Standard-Passwort ist `energiewende`. Ein eigenes: vor dem Start `$env:PTZ_PASSWORD = "geheim"` (PowerShell) bzw.
+`export PTZ_PASSWORD='geheim'` (Mac/Linux); `-Password` / `--password` geht auch, landet aber im Befehlsverlauf.
+Soll die Spielleitung von einem anderen Gerät aus laufen: `-HostRemote` / `--host-remote` – nur mit eigenem Passwort
+(mit dem Standard-Passwort startet das Spiel dann nicht). Das Passwort geht dann unverschlüsselt durchs Netz, also nur
+für das Spiel verwenden. Eine Anmeldung gilt, bis der Server endet; nach einem Neustart meldet sich die Spielleitung
+neu an.
 
-Beim Start zeigt das Fenster die Adressen an (Startfenster und Setup sind auf Englisch), z. B.:
+Beim Start zeigt das Fenster das Netz und die Adressen an (Startfenster und Setup sind auf Englisch), z. B.:
 ```
-This computer:    http://localhost:8000
-Mode:             network (teams in the Wi-Fi)
-In the network:   http://192.168.1.23:8000/join   [WLAN]
-In the network:   http://172.20.80.1:8000/join   [vEthernet (WSL)]   (virtual adapter/VPN – usually not for teams)
-Game master:      http://localhost:8000/host   password: energiewende   (this computer only)
-Other devices cannot connect?  See "Network tips" in the README (firewall, private network).
+Firewall: please confirm the Windows prompt (administrator rights). It opens the game port only for this network, ...
+Firewall: port 8000 open for 192.168.43.0/24 on 'WLAN' while the game runs.
+──────────────────────────────────────────────────
+Mode:             network – teams in 'AndroidAP' (192.168.43.0/24)
+Teams:            http://192.168.43.12:8000/join   (QR code on the game master page)
+Game master:      http://192.168.43.12:8000/host   (this computer only)
+Password:         energiewende (default)
+Stops at:         18:30 (--max-hours; 0 = never)
+Teams cannot connect?  See "Network and security" in the README.
 ```
-Den Teams die `/join`-Adresse des WLAN-Adapters geben (oder den QR-Code in der Lobby zeigen).
+Die Teams scannen den QR-Code auf der Spielleitungs-Seite oder öffnen die `/join`-Adresse.
 
 ### Sprache: Deutsch oder Englisch
 Unten links auf jeder Seite schaltet der Knopf **EN / DE** die Sprache um – pro Browser, ohne Internet. Die Wahl
@@ -93,7 +105,7 @@ Spiel spielen; Zahlen und Wertung sind identisch. Die Spielleitung (Host-Seite) 
 
 ## Ablauf einer Spielrunde
 
-1. **Spielleitung** öffnet `/host` auf dem Beamer-Rechner, meldet sich an und stellt im
+1. Die Spielleitungs-Seite `/host` öffnet sich auf dem Beamer-Rechner; die **Spielleitung** meldet sich an und stellt im
    **Einstellungsfenster** Timer, Simulationen pro Stufe, Budget, Zufall usw. ein
    (als Vorlage speicherbar) → „Spiel erstellen“.
 2. Die Lobby zeigt **QR-Code und PIN**. Teams scannen mit dem Handy oder öffnen `/join`, geben
@@ -110,6 +122,9 @@ Spiel spielen; Zahlen und Wertung sind identisch. Die Spielleitung (Host-Seite) 
 4. Die Spielleitung beendet die Bauphase (nichts passiert automatisch). Dann werden für **alle
    Teams dieselben** Zufallsereignisse gezogen (Wetterjahr, Nachfrage, Katastrophe) und jedes
    Portfolio simuliert.
+   Schlägt die Berechnung für ein Team fehl (z. B. zu wenig Arbeitsspeicher), zeigt die Spielleitungs-Seite
+   **Fehlgeschlagene Teams neu berechnen** – mit denselben Ereignissen wie für alle anderen. Ohne Neuberechnung
+   bekommen diese Teams für die Stufe keine Punkte. Eine einzelne Berechnung bricht spätestens nach 10 Minuten ab.
 5. **Ergebnisse**: Rangliste, Punkte je Kategorie, Strommix- und Kraftwerkspark-Vergleich auf dem Beamer; jedes
    Team sieht seine Details mit Diagramm und Sprungmarken (Dunkelflaute, Versorgungslücke …) und einen
    💡 Tipp: was am meisten Punkte gekostet hat (z. B. größte CO₂-Quelle) und was sich in der nächsten Stufe ändert.
@@ -252,29 +267,96 @@ die Rohdaten nicht nötig.
 
 ---
 
-## Netzwerk-Tipps für den Spieltag
-- **Andere Geräte kommen nicht rein?** Häufigste Ursachen:
-  1. Windows-Firewall-Abfrage beim ersten Start abgebrochen → Windows blockiert Python. Abhilfe: Systemsteuerung →
-     Windows Defender Firewall → „Eine App oder ein Feature durch die Windows Defender Firewall zulassen“ →
-     „Einstellungen ändern“ → bei den Einträgen „python“ (aus dem uv-Ordner im Benutzerprofil) **Privat** ankreuzen.
-  2. WLAN ist in Windows als „Öffentlich“ eingestuft. Abhilfe (nur im eigenen WLAN/Hotspot): Einstellungen →
-     Netzwerk und Internet → Eigenschaften des Netzwerks → „Privates Netzwerk“. Das Startskript warnt, wenn ein
-     Netzwerk „Öffentlich“ ist.
-  3. Falsche Adresse: VPN aktiv oder virtuelle Adapter (WSL, Hyper-V, VirtualBox). Die
-     Startausgabe zeigt jetzt zu jeder Adresse den Adapternamen – die WLAN-Adresse nehmen.
-  4. Das WLAN selbst trennt Geräte voneinander (Gäste-WLAN, eduroam, Firmen-WLAN) → eigener
-     Router oder Handy-Hotspot.
-- Am zuverlässigsten: **eigener Router oder Handy-Hotspot**, Spielleitungs-Rechner und alle Teams
-  im selben WLAN. Uni-/Gäste-WLANs (z. B. eduroam) blockieren oft Verbindungen zwischen Geräten.
-- Windows fragt beim ersten Start nach der Firewall → „Zugriff zulassen“ **nur für private
-  Netzwerke** (nicht „öffentlich“). Notfalls in PowerShell als Administrator:
-  `New-NetFirewallRule -DisplayName "Zero45 8000" -Direction Inbound -Protocol TCP -LocalPort 8000 -Profile Private -Action Allow`
-  und nach dem Spieltag wieder entfernen: `Remove-NetFirewallRule -DisplayName "Zero45 8000"`.
-  Das eigene Hotspot-/Router-Netz in Windows als „Privat“ einstufen.
-- Rechenleistung: Ein Jahr rechnet je Team ca. 10–20 s; mehrere Teams laufen parallel auf allen
-  Prozessorkernen (je Rechnung bis ~1,2 GB Arbeitsspeicher; das Spiel begrenzt die Zahl paralleler
-  Rechnungen automatisch nach Kernen und freiem Speicher). Ein Laptop mit 8 Kernen und 16 GB schafft
-  ~10 Teams in wenigen Minuten.
+## Netzwerk und Sicherheit am Spieltag
+Das Spiel läuft auf dem Spielleitungs-Rechner, die Teams öffnen es im Browser. Solange das Spiel läuft, kann jedes
+Gerät im selben Netz diesen Rechner erreichen. Deshalb: ein Netz, in dem nur die Teilnehmenden sind, und nur der Spielport offen.
+**Das Netz in Windows nicht auf „Privat“ stellen** – dann gilt alles, was je für private Netze freigegeben wurde (z. B.
+Dateifreigabe), für alle im Netz. Das Spiel funktioniert in „öffentlichen“ Netzen.
+
+**1. Netz wählen**
+
+| Netz | Eignung |
+|---|---|
+| Reiserouter mit Client-Isolation (z. B. OpenWrt „Isolate clients“), Spielleitungs-Rechner per Kabel | am besten: Teams erreichen nur das Spiel, nicht einander |
+| Eigener Handy-Hotspot | gut für kleine Gruppen; die Geräte der Teams erreichen einander; Gerätelimit des Handys beachten |
+| Heimnetz | für Familie und Freunde |
+| Firmen- oder Hochschulnetz | nur mit Zustimmung der IT; oft erreichen sich Geräte dort gar nicht (Gäste-WLAN, eduroam) |
+
+Eigener Hotspot oder Router: ein Passwort nur für das Spiel; danach abschalten und vor dem nächsten Mal das Passwort
+ändern.
+
+**2. Starten** – im Netzwerk-Modus
+- fragt das Startskript, in welchem Netz die Teams sind, wenn der Rechner in mehreren ist (z. B. Hotspot und
+  Firmen-WLAN). Das Spiel lauscht dann nur in diesem Netz und ist aus den anderen nicht erreichbar; der QR-Code zeigt
+  diese Adresse.
+- warnt es bei „privaten“ Netzen, sehr großen Netzen und VPN-Adaptern und fragt in einem Firmennetz vor dem Start nach.
+- **Windows:** fragt es einmal nach Administratorrechten (Windows-Abfrage). Dann öffnet es den Spielport in der
+  Firewall nur für dieses Netz und nur für das Python des Spiels und entfernt die Regel wieder, wenn das Spiel endet
+  (Strg+C oder Fenster geschlossen). Außerdem entfernt es Firewall-Sperren für das Python des Spiels, die Windows
+  anlegt, wenn man seine Firewall-Abfrage abbricht.
+- **Linux** mit ufw oder firewalld: dasselbe über `sudo` (fragt einmal nach dem Passwort). Ohne aktive Firewall wird
+  nichts geändert.
+- **macOS:** Die macOS-Firewall kennt nur Programme, keine Netze. Fragt sie, ob Python eingehende Verbindungen annehmen
+  darf: „Erlauben“ (nach dem Spiel lässt sich Python wieder entfernen: Systemeinstellungen → Netzwerk → Firewall →
+  Optionen).
+- beendet sich der Server nach 8 Stunden automatisch (`-MaxHours` / `--max-hours`, `0` = nie), damit ein vergessener
+  Server nicht erreichbar bleibt.
+
+**3. Während des Spiels:** Wenn alle Teams angemeldet sind, auf der Spielleitungs-Seite **Beitritt schließen** klicken –
+dann kann niemand mehr beitreten (angemeldete Teams spielen weiter; wieder öffnen geht jederzeit). Fährt man mit der
+Maus über einen Teamnamen, erscheint die Adresse seines Geräts; unbekannte Teams mit dem Papierkorb entfernen. Falsche
+PINs werden gebremst (10 pro Minute und Gerät).
+
+**4. Nach dem Spiel:** Strg+C im Spielfenster – die Firewall-Regel verschwindet damit. Hotspot ausschalten. Der Ordner
+`games/` behält die Spielstände mit den Teamnamen (für die Rangliste nach einem Neustart): nach dem Workshop sichern
+oder löschen.
+
+**Einmal empfohlen unter Windows, wenn Unbekannte im Netz sind** (PowerShell als Administrator; darf dauerhaft so
+bleiben): die alten Namensabfragen LLMNR und NetBIOS abschalten. Über sie können andere Geräte im Netz den
+Passwort-Hash der Windows-Anmeldung abgreifen. Gilt für alle Netzwerkadapter; alte Dateifreigaben, die nur über
+ihren Namen gefunden werden, brauchen danach eventuell ihre IP-Adresse.
+```powershell
+New-Item "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient" -Force | Out-Null
+Set-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient" -Name EnableMulticast -Value 0 -Type DWord
+Get-CimInstance Win32_NetworkAdapterConfiguration -Filter "IPEnabled=True" | Invoke-CimMethod -MethodName SetTcpipNetbios -Arguments @{ TcpipNetbiosOptions = [uint32]2 }
+```
+Außerdem: Windows-Updates installiert, das Spiel als normaler Benutzer gestartet (nicht „Als Administrator
+ausführen“), andere Programme, die Verbindungen annehmen (Remotedesktop, Dateifreigabe, andere Entwicklungsserver),
+beendet.
+
+**Von Hand** (`-NoFirewall` / `--no-firewall`): Das Spiel ändert nichts an der Firewall und zeigt stattdessen die Befehle
+für das gewählte Netz an. Windows (PowerShell als Administrator, im Spielordner):
+```powershell
+.\firewall.ps1 -Port 8000 -Interface "WLAN" -RemoteAddress 192.168.43.0/24   # öffnen (bleibt bis -Off)
+.\firewall.ps1 -Off                                                         # nach dem Spiel schließen
+```
+Linux: `sudo ufw allow in on <Adapter> from <Netz> to <IP> port 8000 proto tcp`, danach `sudo ufw delete allow …`
+(firewalld: `firewall-cmd --add-rich-rule=…`; das Spiel zeigt die genauen Befehle). `Remove-NetFirewallRule` nie ohne
+`-DisplayName` oder `-Name` ausführen: Ohne sie löscht der Befehl **alle** Firewall-Regeln.
+
+**Teams kommen nicht rein?**
+1. Das Fenster zeigt eine Firewall-Warnung oder „not confirmed“ → neu starten und die Windows-Abfrage bestätigen, oder
+   den Port von Hand öffnen (oben).
+2. Falsches Netz: Der QR-Code zeigt eine Adresse aus einem anderen Netz → mit `-Bind <IP>` / `--bind <IP>` starten.
+3. VPN aktiv (z. B. NordVPN, Firmen-VPN) → trennen; manche VPNs verstecken den Rechner im lokalen Netz.
+4. Das Netz trennt Geräte voneinander (Gäste-WLAN, eduroam, Firmen-WLAN) → eigener Hotspot oder Router.
+5. Firmenlaptop ohne Administratorrechte, oder die IT verwaltet die Firewall (das Fenster sagt es) → IT fragen oder
+   einen anderen Rechner nehmen.
+6. „Invalid HTTP request received“ im Fenster ist harmlos – ein Browser hat HTTPS probiert. Adresse mit `http://`
+   eingeben.
+7. „Invalid host header“: Das Spiel antwortet nur unter seiner IP-Adresse (und am Spielleitungs-Rechner unter
+   `localhost`) – die Adresse aus dem Fenster oder dem QR-Code nehmen, keinen Rechnernamen.
+
+**Hinweis für die Teams** (z. B. auf einer Folie):
+- Nur ein Browser nötig, nichts installieren. Fragt Windows, ob der Rechner in diesem Netz sichtbar sein soll: **Nein**.
+- Ausgedachter Teamname – keine echten Namen, nie ein Passwort.
+- „Kein Internet“ ist im Spielnetz normal; andere WLANs mit automatischer Verbindung kurz abschalten.
+- Das Gerät im Spielnetz nur für das Spiel nutzen und nie eine Sicherheitswarnung wegklicken. Danach das Netz
+  „vergessen“.
+
+**Rechenleistung:** Ein Jahr rechnet je Team ca. 10–20 s; mehrere Teams laufen parallel auf allen Prozessorkernen (je
+Rechnung bis ~1,2 GB Arbeitsspeicher; das Spiel begrenzt die Zahl paralleler Rechnungen automatisch nach Kernen und
+freiem Speicher). Ein Laptop mit 8 Kernen und 16 GB schafft ~10 Teams in wenigen Minuten.
 
 ## Sicherheit (Kurzfassung)
 - **Installation:** Alle rund 100 Pakete kommen von PyPI und werden mit `uv sync --frozen` exakt in den
@@ -290,10 +372,16 @@ die Rohdaten nicht nötig.
   kein Konto angelegt. Es wird nur ein Sitzungs-Cookie gespeichert (Teamzugehörigkeit und Sprache).
   Teamnamen werden bereinigt und überall als Text angezeigt.
 - **Spielleitungs-Rechner:** Der Server stellt nur die Spielseiten bereit (keine Dateifreigabe,
-  keine Uploads, keine Befehle). Im Netzwerk-Modus ist er für alle im selben WLAN erreichbar –
-  deshalb ein eigenes Hotspot-/Router-Netz nutzen und den Server nach dem Spiel beenden (Strg+C).
-- Die Verbindung ist unverschlüsselt (HTTP im lokalen Netz). Daher keine echten Namen oder
-  Passwörter als Teamnamen verwenden.
+  keine Uploads, keine Befehle). Im Netzwerk-Modus lauscht er nur im gewählten Netz. Unter Windows und Linux öffnet das
+  Startskript nur den Spielport, nur für dieses Netz und nur solange das Spiel läuft; unter macOS kann die Firewall nur
+  Python als Ganzes freigeben, und mit `-NoFirewall` verwaltet man die Firewall selbst. Alle in diesem Netz erreichen
+  das Spiel – deshalb ein eigenes Hotspot-/Router-Netz nutzen und den Beitritt schließen, wenn alle Teams da sind
+  (siehe [Netzwerk und Sicherheit](#netzwerk-und-sicherheit-am-spieltag)).
+- **Administratorrechte für die Firewall (Windows):** `firewall.ps1` läuft mit Administratorrechten aus dem
+  Spielordner. Was Dateien im Benutzerprofil ändern kann, könnte es vorher verändern – wie bei jedem Skript, das man
+  als Administrator startet. Wer das nicht will: `-NoFirewall` und eine einmal von Hand angelegte Firewall-Regel.
+- Die Verbindung ist unverschlüsselt (HTTP im lokalen Netz); im eigenen WLAN schützt sie nur dessen Passwort
+  (WPA2/WPA3) nach außen. Daher keine echten Namen oder Passwörter als Teamnamen verwenden.
 
 ## Für Entwickler
 ```
@@ -302,12 +390,14 @@ ptz/data/        Datenpipeline (build_inputs.py) und verarbeitete Daten
 ptz/engine/      PyPSA-Modell (model.py): Dispatch, Import/Export, Kennzahlen
 ptz/game/        Spielregeln, Zufall, Alterung, Punkte (core.py); runner.py (Simulation, Hinweise)
 ptz/server/      Web-Oberfläche (NiceGUI): app.py (Start, Seiten), runtime.py (Spielstände,
-                 parallele Simulation), host.py, player.py, rules.py (/regeln), charts.py, theme.py
+                 parallele Simulation), host.py, player.py, rules.py (/regeln), charts.py, theme.py,
+                 netsetup.py (Netzwerk-Modus: Netzwahl, Warnungen, Firewall)
+firewall.ps1     Windows-Firewall-Regel für den Spielport (vom Startskript oder von Hand)
 ptz/i18n.py      Sprachumschaltung: tr("deutscher Text {0}", wert) übersetzt beim Anzeigen; Englisch in i18n_en.py
                  (Schlüssel = deutscher Originaltext). Neuer Text → in i18n_en.py ergänzen; tests/test_i18n.py
                  meldet fehlende Übersetzungen.
 ptz/calibration/ Bots zur Kalibrierung
-tests/           uv run --frozen pytest
+tests/           uv run --frozen pytest   (test_network.py, test_resolution.py: Netzwerk-Modus, Neuberechnung)
 ```
 Code-Kommentare, Konsolenausgaben, Setup- und Netzwerk-Skripte sind englisch; die Web-Oberfläche schaltet zwischen Deutsch und Englisch um. Die deutschen Texte in `tr("…")` und in den Beschriftungstabellen sind die Schlüssel der Übersetzung und dürfen nicht übersetzt werden.
 Das Python-Paket heißt aus historischen Gründen `ptz` (Arbeitstitel des Projekts).
@@ -366,8 +456,9 @@ Fahrlässigkeit sowie für Schäden an Leben, Körper und Gesundheit bleibt unbe
 
 Insbesondere:
 - Das Setup installiert Software (uv, eine Python-Version und rund 100 Pakete von PyPI) in den Spielordner und in Ihr
-  Benutzerprofil. Administratorrechte sind nicht nötig.
-- Wer von Hand eine Firewall-Regel anlegt (siehe „Netzwerk-Tipps“), entfernt sie nach dem Spieltag wieder.
+  Benutzerprofil. Administratorrechte sind nicht nötig. Im Netzwerk-Modus fragt das Startskript einmal danach, um den
+  Spielport in der Firewall zu öffnen, und entfernt die Regel, wenn das Spiel endet; mit `-NoFirewall` ändert es nichts.
+- Wer die Firewall von Hand öffnet (`-NoFirewall`), schließt sie nach dem Spiel wieder (`.\firewall.ps1 -Off`).
 - Während das Spiel läuft, erreichen alle Geräte im selben Netzwerk die Spielseiten, und die Verbindung ist
   unverschlüsselt. Eigenen Router oder Hotspot nutzen und den Server nach dem Spiel beenden.
 - Eine Simulation braucht je Prozess bis ~1,2 GB Arbeitsspeicher; auf schwachen Laptops die Zahl der Prozesse

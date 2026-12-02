@@ -90,6 +90,7 @@ class Runtime:
         self.sim: dict[str, dict] = {}                             # last simulator result per team
         self.sim_running: set[str] = set()
         self.resolve_progress = (0, 0)
+        self.ips: dict[str, str] = {}                              # team id -> device address (host page, not saved)
 
     @property
     def pin(self) -> str:
@@ -168,31 +169,65 @@ class Runtime:
                 return
             luck = core.close_stage(st)
             self.touch()
-            tids = list(st["teams"])
-            self.resolve_progress = (0, len(tids))
-            jobs = [asyncio.create_task(run_job(runner.run_engine, core.engine_args(st, tid, luck))) for tid in tids]
-            done = 0
-            results = {}
-            for tid, job in zip(tids, jobs):
-                try:
-                    results[tid] = await job
-                except Exception:
-                    log.exception("resolution failed for %s", tid)
-                    results[tid] = None
-                done += 1
-                self.resolve_progress = (done, len(tids))
-                self.version += 1
+            try:
+                await self._resolve(list(st["teams"]), luck)
+            finally:   # whatever happens, the game must not stay in "resolving"
+                core.finish_resolution(st)
+                self.sim.clear()
+                self.touch()
+
+    def failed_teams(self) -> list[str]:
+        """Teams whose calculation failed in the current stage (status "Fehler")."""
+        return [tid for tid, t in self.state["teams"].items() if t["status"] == "Fehler"]
+
+    async def retry_failed(self):
+        """Host: calculate the failed teams of this stage again, with the same luck as everyone else."""
+        async with self.lock:
+            st = self.state
+            tids = self.failed_teams()
+            if st["phase"] != "results" or not tids:
+                return
             for tid in tids:
-                if results[tid] is None:
-                    st["teams"][tid]["status"] = "Fehler"
-                    continue
+                st["teams"][tid]["status"] = "wird berechnet"
+            self.touch()
+            try:
+                await self._resolve(tids, st["luck"][st["stage"]])
+            finally:
+                self.touch()
+
+    async def _resolve(self, tids: list[str], luck: dict):
+        """Run the stage for these teams in the solver processes and book the results; a team whose calculation
+        or booking fails gets the status "Fehler" (the host can calculate it again)."""
+        st = self.state
+        self.resolve_progress = (0, len(tids))
+        jobs = [asyncio.create_task(run_job(runner.run_engine, core.engine_args(st, tid, luck))) for tid in tids]
+        results = {}
+        for done, (tid, job) in enumerate(zip(tids, jobs), 1):
+            try:
+                results[tid] = await job
+            except Exception:
+                log.exception("resolution failed for %s", tid)
+                results[tid] = None
+            self.resolve_progress = (done, len(tids))
+            self.version += 1
+        for tid in tids:
+            team = st["teams"].get(tid)
+            if team is None:
+                continue
+            if results[tid] is None:
+                team["status"] = "Fehler"
+                continue
+            if team["history"] and team["history"][-1]["stage"] == st["stage"]:   # already booked (retry)
+                team["status"] = "fertig"
+                continue
+            try:
                 summary, disp = results[tid]
                 core.apply_stage_result(st, tid, summary)
                 self.store_dispatch(tid, st["stage"], disp)
-                st["teams"][tid]["status"] = "fertig"
-            core.finish_resolution(st)
-            self.sim.clear()
-            self.touch()
+                team["status"] = "fertig"
+            except Exception:
+                log.exception("booking the result failed for %s", tid)
+                team["status"] = "Fehler"
 
 
 REGISTRY: dict[str, Runtime] = {}
@@ -227,6 +262,10 @@ def load_all():
                 for t in st["teams"].values():
                     t["submitted"] = False
                     t["status"] = "bearbeitet"
+            elif st.get("phase") == "results":   # interrupted recalculation of failed teams: offer it again
+                for t in st["teams"].values():
+                    if t["status"] == "wird berechnet":
+                        t["status"] = "Fehler"
             REGISTRY[st["pin"]] = Runtime(st)
         except Exception:
             log.exception("could not load %s", f)
