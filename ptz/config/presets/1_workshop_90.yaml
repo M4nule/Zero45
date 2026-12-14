@@ -1,0 +1,6 @@
+# Built-in preset: 90-minute workshop, first round. Run sheet: basics, teams and joining ~28 min, play ~50 min
+# (build 20 / 9 / 6 / 6 minutes - stage 1 includes a live walkthrough of about 8 minutes - results 3 / 2 / 2 / 3),
+# debrief ~9 min, wrap-up 2. Adjust live with the -2 / +2 minutes buttons. Max. 12 teams.
+# Everything not listed here comes from game_default.yaml.
+timer_minutes: [20, 9, 6, 6]
+max_teams: 12

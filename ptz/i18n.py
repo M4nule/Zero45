@@ -64,6 +64,8 @@ def tr(text: str, *args, **kwargs) -> str:
 def num(x: float, d: int = 1) -> str:
     """Number in the viewer's format: German 1.234,5 – English 1,234.5"""
     s = f"{x:,.{d}f}"
+    if s.startswith("-") and not s.strip("-0.,"):   # -0.0 or a tiny negative that rounds to zero: no minus sign
+        s = s[1:]
     if is_en():
         return s
     return s.replace(",", "X").replace(".", ",").replace("X", ".")

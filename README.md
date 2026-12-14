@@ -106,6 +106,10 @@ game; numbers and scoring are identical. The game master (host page) has its own
 
 1. The game master page `/host` opens on the projector computer; the **game master** logs in and sets timer, simulations
    per stage, budget, chance etc. in the **settings window** (can be saved as a preset) → "Create game".
+   Two ready-made presets come with the game: **Workshop 90 min (round 1)** (build phases 20 / 9 / 6 / 6 minutes,
+   max. 12 teams) and **Round 2 / experienced groups** (8 / 5 / 5 / 5 minutes, same rules and targets, as a new game).
+   **System check** (on this page and during the game) runs a demanding stage-4 calculation in every solver process at
+   once and estimates how long a stage takes for the current and the maximum number of teams.
 2. The lobby shows a **QR code and PIN**. Teams scan with their phone or open `/join`, enter
    the PIN and a team name.
 3. **Start stage** → build phase with timer. Teams spend build tokens, decide on existing
@@ -117,7 +121,22 @@ game; numbers and scoring are identical. The game master (host page) has its own
    weeks (length of the cold dark doldrums in the game). From the second test, the simulator shows
    what has changed since the last test. With 2 minutes left a notice appears and the timer flashes.
    At the start of each stage the game master shows in large print on the projector what is new (demand, coal, targets).
-4. The game master ends the build phase (nothing happens automatically). Then the **same**
+   **Projector view:** the button "Projector view" on the game master page opens a second tab for the projector (drag
+   it to the projector screen; the game master keeps working in the first tab). It follows the game by itself and shows
+   only what the whole room may see – no team links or codes, no controls, no addresses: in the lobby the QR code, PIN
+   and team names; in the build phase the big timer, how many teams are ready, what is new and the stage's targets as
+   tiles (5 points, and what 3 points need); after the calculation a **pop-up with what happened by chance** (weather
+   year, demand, disaster from which week, which teams had backlash or were protected by climate resilience), then the
+   ranking, the next stage's targets and the charts; at the end the podium and the debrief.
+   **Play the week (optional):** with the switch "Play the week" (game settings, or on the game master page during the
+   game) the game master can replay one week of the last stage on the projector after each stage – the button "Play the
+   week on the projector" on the game master page (or "Play the week" in the projector view). The week is the one with
+   the disaster (inside it, the week with the largest supply gaps), otherwise the week with the largest gaps of the year,
+   or the one with the least wind and sun. Up to four teams side by side (first and last place and the teams short of
+   power; others can be picked); a red line moves through the week in about 35 seconds (2× and 4× faster), and a ticker
+   shows which teams are short of power in that hour. Switched off (default): no buttons, nothing changes.
+4. The game master ends the build phase (nothing happens automatically; if not all teams have marked themselves as
+   ready, the game asks first). Then the **same**
    random events are drawn for **all teams** (weather year, demand, disaster) and every
    portfolio is simulated.
    If the calculation fails for a team (e.g. too little memory), the game master page shows
@@ -127,9 +146,22 @@ game; numbers and scoring are identical. The game master (host page) has its own
    team sees its details with a chart and jump marks (dark doldrums, supply gap …) and a
    💡 tip: what cost the most points (e.g. the largest CO₂ source) and what changes in the next stage.
 6. Next stage – 4 stages in total: NOW–2030, 2031–2035, 2036–2040, 2041–2045.
+7. **Debrief** (end of the game, projector view and game master page): one line per team over the stages for CO₂,
+   cost and hours with supply gaps (dashed: the value for 5 points), a table of key decisions (what each team built,
+   influence cards and when, until when it kept coal, backlash) and questions for the discussion.
 
 If a phone reloads the page, the team comes back automatically. Game states are saved continuously
 in the folder `games/` and continued after a restart.
+
+**Several devices per team:** the button with the devices icon at the top of the team page (on phones at the bottom)
+shows a QR code, a link and a short team code (e.g. `K7M-4RP`, typed on the join page after the PIN) that let more
+devices join the same team – e.g. one for building, one for the simulator. All devices see and change the same plan;
+changes appear on the other devices after about a second. If a phone fails, the game master shows the link for that team
+via the devices icon in the team list (not on the projector: whoever has the link or code plays for the team). This also
+works when joining is closed. If a link or code got into the wrong hands, **Create new link and code** in the same
+dialog signs out all of that team's devices; they get back in only with the new code (the team's plan is kept). The team list shows how many devices each team has open right now (hover for their
+addresses) – more devices than team members may mean a link was passed on. The maximum number of teams can be changed
+during the game.
 
 ### Points (0–5 per category and stage, max. 60)
 - **Security of supply:** hours with a supply gap (5 points at ≤ 3 h/year – the usual
@@ -305,7 +337,8 @@ device; remove unknown teams with the bin icon. Wrong PINs are slowed down (10 p
 
 **4. After the game:** Ctrl+C in the game window – the firewall rule disappears with it. Switch off the hotspot. The
 folder `games/` keeps the game states with the team names (for the ranking after a restart): save or delete them after
-the workshop.
+the workshop – on the game master's "New game" page with **Delete finished games**. Game states unchanged for 30 days
+are deleted automatically when the game starts (other period: environment variable `PTZ_KEEP_DAYS`, `0` = never).
 
 **Recommended once on Windows if people you do not know are in the network** (PowerShell as administrator; may stay
 like this): turn off the old name lookups LLMNR and NetBIOS. Through them, other devices in the network can obtain

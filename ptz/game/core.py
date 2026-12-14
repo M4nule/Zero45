@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import secrets
 import time
 import zlib
@@ -148,9 +149,16 @@ def clean_name(name: str) -> str:
 
 def add_team(game: dict, name: str) -> tuple[str, str]:
     name = clean_name(name) or tr("Team {0}", len(game['teams']) + 1)
-    if any(t["name"].lower() == name.lower() for t in game["teams"].values()):
-        name = f"{name} ({len(game['teams']) + 1})"
+    taken = {t["name"].lower() for t in game["teams"].values()}
+    n = len(game["teams"]) + 1
+    base = name
+    while name.lower() in taken:        # "Rot" -> "Rot (3)"; count on until the name is free, stay within 30 characters
+        suffix = f" ({n})"
+        name = base[:30 - len(suffix)].rstrip() + suffix
+        n += 1
     tid = secrets.token_hex(4)
+    while tid in game["teams"]:
+        tid = secrets.token_hex(4)
     cap = start_capacities()
     game["teams"][tid] = {
         "id": tid, "name": name, "secret": secrets.token_urlsafe(16), "joined": time.time(),
@@ -172,6 +180,7 @@ def add_team(game: dict, name: str) -> tuple[str, str]:
         "ready": False,
         "rev": 0,                      # bumped on every change (refreshes other devices of the team)
     }
+    team_short_code(game, tid)
     reset_draft(game, tid)
     return tid, game["teams"][tid]["secret"]
 
@@ -337,20 +346,32 @@ def buy_influence(game: dict, tid: str, delta: int = 1) -> str | None:
     return None
 
 
-def toggle_influence(game: dict, tid: str, key: str) -> str | None:
+def set_influence(game: dict, tid: str, key: str, on: bool) -> str | None:
+    """Choose (on=True) or take back (on=False) an influence measure. Setting the state it already has changes nothing,
+    so two devices of a team pressing the same button at once do not cancel each other out."""
     if not editable(game, tid):
         return tr("Die Bauphase ist geschlossen.")
     team = game["teams"][tid]
     d = team["draft"]
+    if key not in INFLUENCE:
+        return None
     if key in team["influence_used"]:
         return tr("Bereits eingesetzt.")
+    if not on:
+        if key in d["influence_new"]:
+            d["influence_new"].remove(key)
+        return None
     if key in d["influence_new"]:
-        d["influence_new"].remove(key)
         return None
     if team["influence_tokens"] - len(d["influence_new"]) <= 0:
         return tr("Kein Einfluss-Token frei.")
     d["influence_new"].append(key)
     return None
+
+
+def toggle_influence(game: dict, tid: str, key: str) -> str | None:
+    """Switch an influence measure on or off (calibration bot; the team page uses set_influence)."""
+    return set_influence(game, tid, key, key not in game["teams"][tid]["draft"]["influence_new"])
 
 
 def influence_active(game: dict, tid: str, key: str) -> bool:
@@ -738,6 +759,79 @@ def engine_args(game: dict, tid: str, luck: dict | None = None) -> dict:
     return args
 
 
+def plan_signature(game: dict, tid: str) -> str:
+    """The team's plan for this stage as text: equal signatures = same plan (simulator: is the result still current?)."""
+    return json.dumps(game["teams"][tid]["draft"], sort_keys=True)
+
+
+# short team code for another device, typed on the join page: no characters that are easily mixed up (0/O, 1/I)
+CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+CODE_LEN = 6   # 32^6 ≈ 1 billion codes; wrong codes count as wrong PINs (10 per minute and device)
+
+
+def team_short_code(game: dict, tid: str) -> str:
+    """The team's short code (created on first use, also for teams of games saved before it existed)."""
+    team = game["teams"][tid]
+    if not team.get("code"):
+        taken = {t.get("code") for t in game["teams"].values()}
+        code = None
+        while code is None or code in taken:
+            code = "".join(secrets.choice(CODE_CHARS) for _ in range(CODE_LEN))
+        team["code"] = code
+    return team["code"]
+
+
+def reset_team_access(game: dict, tid: str):
+    """New link and team code for a team (game master): every device of the team is logged out and has to come back
+    with the new code - for when a link was passed on to people outside the team."""
+    team = game["teams"][tid]
+    old = team.get("code")
+    team["secret"] = secrets.token_urlsafe(16)
+    team["code"] = None
+    while team_short_code(game, tid) == old:
+        team["code"] = None
+
+
+def format_short_code(code: str) -> str:
+    return f"{code[:3]}-{code[3:]}"
+
+
+def team_by_short_code(game: dict, text: str) -> str | None:
+    """Team id for a typed code ("k7m-4rp", "K7M 4RP" …), or None."""
+    code = "".join(ch for ch in str(text or "").upper() if ch.isascii() and ch.isalnum())
+    if len(code) != CODE_LEN:
+        return None
+    found = None
+    for tid, team in game["teams"].items():   # compare with every team: the time does not depend on the match
+        if team.get("code") and secrets.compare_digest(code.encode(), team["code"].encode()):
+            found = tid
+    return found
+
+
+def team_code_ok(game: dict, tid: str, code: str) -> bool:
+    """Team link for another device: the code must be the team's secret."""
+    team = game["teams"].get(str(tid))
+    return bool(team and code) and secrets.compare_digest(str(code).encode("utf-8"), team["secret"].encode("utf-8"))
+
+
+def team_snapshot(game: dict, tid: str) -> dict:
+    """The game as seen by one team, with that team's plan frozen (the simulator scores the plan it simulated,
+    even if the team keeps building while the solver runs)."""
+    return {**game, "teams": {tid: copy.deepcopy(game["teams"][tid])}}
+
+
+def thresholds_ok(cfg: dict) -> bool:
+    """Every score threshold list has exactly 5 values (for 5, 4, 3, 2, 1 points)."""
+    lists = [cfg.get("lole_thresholds")]
+    for key in ("clean_thresholds", "cost_thresholds") + (("co2_mt_thresholds",) if cfg.get("co2_mt_thresholds") else ()):
+        stages = cfg.get(key)
+        if not isinstance(stages, list) or len(stages) < cfg.get("stages", 4):
+            return False
+        lists += stages[:cfg.get("stages", 4)]
+    return all(isinstance(x, list) and len(x) == 5
+               and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in x) for x in lists)
+
+
 def evaluate(game: dict, tid: str, summary: dict) -> dict:
     """Cost + points for a dispatch summary of the current draft (used by simulator and resolution)."""
     cap = portfolio(game, tid)
@@ -937,10 +1031,14 @@ def stage_tip(cfg: dict, s: int, summary: dict, ev: dict, cap: dict | None = Non
     if pts[worst] >= 5:
         out.append(tr("Alle drei Ziele erreicht – stark!"))
     elif worst == "reliability":
-        txt = (tr("Am meisten Punkte kostete die Versorgung: {0} Stunden mit Lücke, größte {1} GW. ", summary['lole_hours'], _de(summary['max_unserved_gw'], 1)))
+        args = (summary['lole_hours'], _de(summary['max_unserved_gw'], 1))
+        txt = (tr("Am meisten Punkte kostet die Versorgung: {0} Stunden mit Lücke, größte {1} GW. ", *args) if sim
+               else tr("Am meisten Punkte kostete die Versorgung: {0} Stunden mit Lücke, größte {1} GW. ", *args))
         turb = (cap or {}).get("gas_new_h2", 0.0)
         if turb > 1000 and h2_firm(cap) < turb - 1000:
-            txt += (tr("Eure H₂-Turbinen ({0} GW) hatten nur für etwa {1} GW genug Wasserstoff – mehr Speicher oder Import, oder weniger umrüsten.", _de(turb / 1e3), _de(h2_firm(cap) / 1e3)))
+            args = (_de(turb / 1e3), _de(h2_firm(cap) / 1e3))
+            txt += (tr("Eure H₂-Turbinen ({0} GW) haben nur für etwa {1} GW genug Wasserstoff – mehr Speicher oder Import, oder weniger umrüsten.", *args) if sim
+                    else tr("Eure H₂-Turbinen ({0} GW) hatten nur für etwa {1} GW genug Wasserstoff – mehr Speicher oder Import, oder weniger umrüsten.", *args))
         else:
             txt += tr("Mehr gesicherte Leistung einplanen – Gasturbinen, Biomasse-Flexibilisierung oder Speicher.")
         if not sim:
@@ -951,9 +1049,13 @@ def stage_tip(cfg: dict, s: int, summary: dict, ev: dict, cap: dict | None = Non
             ci, g = tech_co2(year), summary.get("generation_twh", {})
             src = {k: g.get(k, 0.0) * ci[k] for k in CO2_SOURCES if k in ci}
             top = max(src, key=src.get)
-            out.append(tr("Am meisten Punkte kostete der Klimaschutz – es zählte der Ausstoß: {0} Mt, für 5 Punkte höchstens {1} Mt. Größte Quelle: {2} ({3} Mt). {4}", _de(summary['co2_mt'], 1), _de(cfg['co2_mt_thresholds'][s][0]), CO2_SOURCES[top], _de(src[top], 1), CO2_ADVICE[top]))
+            args = (_de(summary['co2_mt'], 1), _de(cfg['co2_mt_thresholds'][s][0]), CO2_SOURCES[top], _de(src[top], 1), CO2_ADVICE[top])
+            out.append(tr("Am meisten Punkte kostet der Klimaschutz – es zählt der Ausstoß: {0} Mt, für 5 Punkte höchstens {1} Mt. Größte Quelle: {2} ({3} Mt). {4}", *args) if sim
+                       else tr("Am meisten Punkte kostete der Klimaschutz – es zählte der Ausstoß: {0} Mt, für 5 Punkte höchstens {1} Mt. Größte Quelle: {2} ({3} Mt). {4}", *args))
         else:
-            out.append(tr("Am meisten Punkte kostete der Klimaschutz – es zählte der Anteil: {0} % CO₂-frei, für 5 Punkte mindestens {1} %. Importe ({2} TWh) und fossiler Strom zählen nicht – mehr eigener Ökostrom hilft, Exporte zählen mit.", _de(summary['clean_share'], 1), _de(cfg['clean_thresholds'][s][0]), _de(summary.get('import_twh', 0))))
+            args = (_de(summary['clean_share'], 1), _de(cfg['clean_thresholds'][s][0]), _de(summary.get('import_twh', 0)))
+            out.append(tr("Am meisten Punkte kostet der Klimaschutz – es zählt der Anteil: {0} % CO₂-frei, für 5 Punkte mindestens {1} %. Importe ({2} TWh) und fossiler Strom zählen nicht – mehr eigener Ökostrom hilft, Exporte zählen mit.", *args) if sim
+                       else tr("Am meisten Punkte kostete der Klimaschutz – es zählte der Anteil: {0} % CO₂-frei, für 5 Punkte mindestens {1} %. Importe ({2} TWh) und fossiler Strom zählen nicht – mehr eigener Ökostrom hilft, Exporte zählen mit.", *args))
     else:
         blocks = {tr("Investitionen"): cost.get("capex_bn", 0), tr("fixe Betriebskosten"): cost.get("fom_bn", 0),
                   tr("Brennstoff, CO₂ & Importe"): cost.get("opex_bn", 0)}
@@ -961,9 +1063,11 @@ def stage_tip(cfg: dict, s: int, summary: dict, ev: dict, cap: dict | None = Non
         advice = {tr("Investitionen"): tr("Günstige Technologien (Wind an Land, Freiflächen-PV) liefern am meisten Strom je Token – teure Anlagen nur, wo sie gebraucht werden."),
                   tr("fixe Betriebskosten"): tr("Nicht mehr gebrauchte Altanlagen kosten Betriebskosten – stilllegen prüfen."),
                   tr("Brennstoff, CO₂ & Importe"): tr("Erdgas, Kohle, CO₂-Preis und Importe sind teuer – mehr Wind und Sonne senken sie.")}[top]
-        out.append(tr("Am meisten Punkte kostete die Bezahlbarkeit: {0} €/MWh, für 5 Punkte höchstens {1} €. Größter Block: {2}. {3}", _de(cost['eur_per_mwh']), _de(cfg['cost_thresholds'][s][0]), top, advice))
-    if sim:
-        return [x.replace("kostete", "kostet").replace("es zählte", "es zählt") for x in out]
+        args = (_de(cost['eur_per_mwh']), _de(cfg['cost_thresholds'][s][0]), top, advice)
+        out.append(tr("Am meisten Punkte kostet die Bezahlbarkeit: {0} €/MWh, für 5 Punkte höchstens {1} €. Größter Block: {2}. {3}", *args) if sim
+                   else tr("Am meisten Punkte kostete die Bezahlbarkeit: {0} €/MWh, für 5 Punkte höchstens {1} €. Größter Block: {2}. {3}", *args))
+    if sim:   # forecast: no outlook on the next stage
+        return out
     if s + 1 < cfg["stages"]:
         y1 = stage_years()[s + 1]
         grow = 100 * (demand_total_twh(y1) / demand_total_twh(year) - 1)

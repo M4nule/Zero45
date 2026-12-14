@@ -48,6 +48,11 @@ def _table_keys() -> set[str]:
     keys.update((player.COST_LABEL, player.COST_NOTE))
     keys.update(lab for lab, _, _ in charts.CAP_BAR)
     keys.update(runner.MONTHS)
+    from ptz.server import host, projector
+    keys.update(host.BUILTIN_LABELS.values())
+    keys.update(projector.DEBRIEF_QUESTIONS)
+    keys.update(v[0] for v in charts.PATH_METRICS.values())
+    keys.add("Beamer")   # page title (page_frame translates it)
     keys.update(["bearbeitet", "fertig gemeldet", "wird berechnet", "fertig", "Fehler"])    # team status
     keys.update(["Bauen", "Einfluss", "Simulator", "Ergebnisse", "Verlauf", "Regeln"])       # tabs
     keys.update(["Spielregeln", "Beitreten", "Team", "Einzelspiel", "Spielleitung", "Zero45"])  # page titles
@@ -101,3 +106,23 @@ def test_generated_texts_in_english():
         i18n.reset_lang(tok)
     for x in texts:
         assert not GERMAN.search(x), x
+
+
+def test_simulator_tips_present_tense_and_no_minus_zero():
+    from ptz.game import core
+    cfg = core.default_config()
+    summary = {"lole_hours": 12, "max_unserved_gw": 3.2, "co2_mt": 50.0, "clean_share": 70.0, "import_twh": 40,
+               "generation_twh": {"gas": 60.0, "coal": 20.0}}
+    evs = [{"points": pts, "clean_detail": {"share": 1, "co2": 3}, "cost": {"eur_per_mwh": 90, "capex_bn": 20}}
+           for pts in ({"reliability": 2, "clean": 4, "cost": 4}, {"reliability": 5, "clean": 1, "cost": 5},
+                       {"reliability": 5, "clean": 5, "cost": 1})]
+    de_tips = [x for ev in evs for x in core.stage_tip(cfg, 0, summary, ev, sim=True)]
+    assert de_tips and all("kostet " in x and "kostete" not in x for x in de_tips), de_tips
+    tok = i18n.force_lang("en")
+    try:
+        en_tips = [x for ev in evs for x in core.stage_tip(cfg, 0, summary, ev, sim=True)]
+        assert i18n.num(-0.0, 1) == "0.0" and i18n.num(-0.004, 2) == "0.00" and i18n.num(-1.5, 1) == "-1.5"
+    finally:
+        i18n.reset_lang(tok)
+    assert all("costs the most" in x and " cost the most" not in x for x in en_tips), en_tips
+    assert i18n.num(-0.0, 1) == "0,0" and i18n.num(-1234.5, 1) == "-1.234,5"

@@ -7,6 +7,8 @@ import asyncio
 import logging
 import multiprocessing
 import os
+import re
+import shutil
 import time
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
@@ -20,6 +22,10 @@ from ptz.i18n import tr
 
 log = logging.getLogger("ptz")
 GAMES_DIR = Path(__file__).resolve().parents[2] / "games"
+SAVE_DELAY_S = 2.0   # changes within a phase are written at most every 2 s; phase changes immediately
+# saved games untouched for this many days are deleted when the server starts (environment variable PTZ_KEEP_DAYS,
+# 0 = keep for ever). They contain team names, and every finished single-player game stays too.
+KEEP_DAYS = float(os.environ.get("PTZ_KEEP_DAYS") or 30)
 
 
 _POOL: ProcessPoolExecutor | None = None
@@ -90,7 +96,11 @@ class Runtime:
         self.sim: dict[str, dict] = {}                             # last simulator result per team
         self.sim_running: set[str] = set()
         self.resolve_progress = (0, 0)
+        self.replay_request = (None, 0)   # game master: (stage, counter) - the projector plays that week (not saved)
         self.ips: dict[str, str] = {}                              # team id -> device address (host page, not saved)
+        self.devices: dict[str, dict[str, tuple[str, str]]] = {}  # team id -> {page id: (browser id, address)}
+        self._saved_key = None                                     # (phase, stage) of the last save
+        self._save_timer: asyncio.TimerHandle | None = None
 
     @property
     def pin(self) -> str:
@@ -101,7 +111,40 @@ class Runtime:
         return GAMES_DIR / self.pin
 
     def touch(self):
+        """Something changed: other pages update at once (version); the save follows within SAVE_DELAY_S, or at once
+        when the phase or stage changed (crash recovery relies on those). Every click no longer writes the whole game."""
         self.version += 1
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:             # no event loop (tests, start-up): save now
+            loop = None
+        if loop is None or (self.state["phase"], self.state["stage"]) != self._saved_key:
+            self.save_now()
+        elif self._save_timer is None:   # otherwise a save is already scheduled and will include this change
+            self._save_timer = loop.call_later(SAVE_DELAY_S, self.save_now)
+
+    # ------------------------------------------------------------------ devices of a team (game master: team list)
+    def device_seen(self, tid: str, page: str, browser: str, ip: str):
+        """A team page connected (or reconnected)."""
+        self.devices.setdefault(tid, {})[page] = (browser, ip)
+        self.version += 1
+
+    def device_gone(self, tid: str, page: str):
+        if self.devices.get(tid, {}).pop(page, None) is not None:
+            self.version += 1
+
+    def device_count(self, tid: str) -> int:
+        """Browsers with the team page open right now (several tabs of one browser count once)."""
+        return len({b for b, _ in self.devices.get(tid, {}).values()})
+
+    def device_ips(self, tid: str) -> list[str]:
+        return sorted({ip for _, ip in self.devices.get(tid, {}).values() if ip})
+
+    def save_now(self):
+        if self._save_timer is not None:
+            self._save_timer.cancel()
+            self._save_timer = None
+        self._saved_key = (self.state["phase"], self.state["stage"])
         try:
             core.save(self.state, GAMES_DIR)
         except Exception:  # never let a disk problem stop the game
@@ -136,7 +179,9 @@ class Runtime:
             return tr("Keine Simulationen mehr in dieser Stufe.")
         if tid in self.sim_running:
             return tr("Simulation läuft bereits.")
-        args = core.engine_args(st, tid, None)
+        snap = core.team_snapshot(st, tid)   # the plan at the click; the team may keep building while the solver runs
+        plan = core.plan_signature(snap, tid)
+        args = core.engine_args(snap, tid, None)
         self.sim_running.add(tid)
         team["sims_used"] += 1
         self.touch()
@@ -150,7 +195,7 @@ class Runtime:
             self.sim_running.discard(tid)
         if tid not in st["teams"] or st["phase"] != "build":   # team removed or build phase closed meanwhile
             return None
-        ev = core.evaluate(st, tid, summary)
+        ev = core.evaluate(snap, tid, summary)
         old = self.sim.get(tid)
         prev = None
         if old and old["stage"] == st["stage"]:   # keep the key figures of the previous test for a comparison
@@ -158,7 +203,7 @@ class Runtime:
                     "co2": old["summary"]["co2_mt"], "share": old["summary"]["clean_share"],
                     "lole": old["summary"]["lole_hours"], "time": old["time"]}
         self.sim[tid] = {"summary": summary, "dispatch": disp, "eval": ev, "stage": st["stage"],
-                         "cap": core.portfolio(st, tid), "time": time.time(), "prev": prev}
+                         "cap": core.portfolio(snap, tid), "time": time.time(), "prev": prev, "plan": plan}
         self.touch()
         return None
 
@@ -269,3 +314,71 @@ def load_all():
             REGISTRY[st["pin"]] = Runtime(st)
         except Exception:
             log.exception("could not load %s", f)
+
+
+def flush_all():
+    """Write changes that are still waiting for their delayed save (server shutdown)."""
+    for rt in list(REGISTRY.values()):
+        if rt._save_timer is not None:
+            rt.save_now()
+
+
+PIN_RE = re.compile(r"\d{6}")
+
+
+def delete_game(pin: str):
+    """Remove a game from memory and disk (state file and stored charts). Only names made by the game itself."""
+    pin = str(pin)
+    if not PIN_RE.fullmatch(pin):
+        return
+    rt = REGISTRY.pop(pin, None)
+    if rt is not None and rt._save_timer is not None:
+        rt._save_timer.cancel()
+        rt._save_timer = None
+    for f in (GAMES_DIR / f"{pin}.json", GAMES_DIR / f"{pin}.json.tmp"):
+        f.unlink(missing_ok=True)
+    folder = GAMES_DIR / pin
+    if folder.is_dir() and not folder.is_symlink():
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def finished_games() -> list[str]:
+    """PINs of finished games (game master and single-player games)."""
+    return [pin for pin, rt in REGISTRY.items() if rt.state["phase"] == "finished"]
+
+
+def delete_old_games(days: float | None = None) -> int:
+    """Delete saved games not changed for `days` days (KEEP_DAYS; 0 = never). Called when the server starts."""
+    days = KEEP_DAYS if days is None else days
+    if days <= 0 or not GAMES_DIR.exists():
+        return 0
+    limit = time.time() - days * 86400
+    n = 0
+    for f in GAMES_DIR.glob("*.json"):
+        if PIN_RE.fullmatch(f.stem) and f.stat().st_mtime < limit:
+            delete_game(f.stem)
+            n += 1
+    if n:
+        log.info("deleted %d saved game(s) older than %g days (PTZ_KEEP_DAYS)", n, days)
+    return n
+
+
+async def system_check() -> dict:
+    """Game master: run one demanding stage calculation in every solver process at the same time and measure it.
+    A stage runs the teams in batches of this size, so the time per batch gives the time per stage."""
+    n = WORKERS["n"] or default_workers()
+    start = time.perf_counter()
+    times = await asyncio.gather(*[run_job(runner.check_job) for _ in range(n)])
+    info = {"workers": n, "batch_s": time.perf_counter() - start, "slowest_s": max(times), "cores": os.cpu_count() or 0}
+    try:
+        import psutil
+        vm = psutil.virtual_memory()
+        info.update(free_gb=vm.available / 1e9, total_gb=vm.total / 1e9)
+    except Exception:  # psutil missing
+        pass
+    return info
+
+
+def stage_seconds(info: dict, teams: int) -> float:
+    """Estimated duration of a stage calculation for this many teams (batches of `workers` teams)."""
+    return -(-max(teams, 1) // info["workers"]) * info["batch_s"]

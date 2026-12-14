@@ -6,6 +6,7 @@ stages: 4
 timer_minutes: [20, 15, 15, 15]          # build phase per stage (0 = no timer)
 simulations_per_stage: 3                 # Dispatch-Simulator runs per team and stage
 max_teams: 12
+projector_replay: false                  # projector: offer to replay the disaster week after each stage
 
 # Money and tokens
 token_value_bn: 10.0                     # 1 build token = EUR 10 bn investment

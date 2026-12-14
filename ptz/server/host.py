@@ -6,33 +6,26 @@ from __future__ import annotations
 import asyncio
 import copy
 import csv
-import html
 import io
+import math
 import re
 import time
 from pathlib import Path
 
-import qrcode
-import qrcode.image.svg
 import yaml
 from nicegui import ui
 
 from ptz.game import core
-from ptz.server import charts, runtime
+from ptz.server import projector, runtime
 from ptz.engine.model import assumptions, demand_total_twh
 from ptz.server import rules
-from ptz.server.player import COST_LABEL, COST_NOTE, PHASE_DE, STAGE_LABELS
-from ptz.server.theme import CSS, SEP, de, points_color
+from ptz.server.player import PHASE_DE, STAGE_LABELS, team_link_dialog, team_link_url
+from ptz.server.theme import CSS, SEP, de, qr_svg
 from ptz.i18n import tr
 
 HOST_CSS = "<style>.ptz-host { font-size: 18px; } .ptz-host .q-table td, .ptz-host .q-table th { font-size: 1.05rem; }</style>"
 
 PRESETS = Path(__file__).resolve().parents[2] / "presets"
-
-
-def qr_svg(url: str) -> str:
-    img = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=12)
-    return img.to_string(encoding="unicode")
 
 
 def safe_preset_name(name: str) -> str:
@@ -47,29 +40,57 @@ def csv_cell(v):
     return v
 
 
+# presets that come with the game (read-only; the game master's own presets are in PRESETS)
+BUILTIN_PRESETS = Path(__file__).resolve().parents[1] / "config" / "presets"
+BUILTIN_LABELS = {"1_workshop_90": "Workshop 90 Min. (1. Runde)", "2_round_2": "2. Runde / erfahrene Gruppen"}
+
+
 def list_presets() -> dict[str, Path]:
     PRESETS.mkdir(exist_ok=True)
     return {p.stem: p for p in sorted(PRESETS.glob("*.yaml"))}
 
 
+def builtin_presets() -> dict[str, Path]:
+    return {f"builtin:{p.stem}": p for p in sorted(BUILTIN_PRESETS.glob("*.yaml"))}
+
+
+def preset_options() -> dict[str, str]:
+    """Select options: Standard, the built-in presets (translated), then the game master's own presets."""
+    opts = {"Standard": tr("Standard")}
+    for key, p in builtin_presets().items():
+        opts[key] = tr(BUILTIN_LABELS.get(p.stem, p.stem))
+    opts.update({k: k for k in list_presets()})
+    return opts
+
+
 # ----------------------------------------------------------------------------- settings window
 def settings_form(on_create, solo: bool = False):
     cfg = copy.deepcopy(core.default_config())
-    holder = {"cfg": cfg}
+    holder = {"cfg": cfg, "bad": set(), "preset": "Standard"}   # bad: threshold fields that are not 5 numbers
 
     @ui.refreshable
     def form():
         c = holder["cfg"]
         ui.label(tr("Spiel-Einstellungen")).classes("text-xl font-bold")
         with ui.row().classes("items-end gap-2"):
-            presets = list_presets()
-            sel = ui.select({"Standard": tr("Standard"), **{p: p for p in presets}}, value="Standard", label=tr("Vorlage laden")).classes("w-48")
+            presets = {**builtin_presets(), **list_presets()}
+            options = preset_options()
+            sel = ui.select(options, value=holder["preset"] if holder["preset"] in options else "Standard",
+                            label=tr("Vorlage laden")).classes("w-72")
 
             def load_preset():
-                if sel.value == "Standard":
+                if sel.value == "Standard" or sel.value not in presets:
                     holder["cfg"] = copy.deepcopy(core.default_config())
                 else:
-                    holder["cfg"] = {**core.default_config(), **yaml.safe_load(presets[sel.value].read_text(encoding="utf-8"))}
+                    cfg = {**copy.deepcopy(core.default_config()),
+                           **(yaml.safe_load(presets[sel.value].read_text(encoding="utf-8")) or {})}
+                    if not core.thresholds_ok(cfg):
+                        ui.notify(tr("Vorlage „{0}“ nicht geladen: Jede Punkteschwelle braucht genau 5 Werte.",
+                                     options[sel.value]), type="warning")
+                        return
+                    holder["cfg"] = cfg
+                holder["preset"] = sel.value
+                holder["bad"].clear()
                 form.refresh()
             ui.button(tr("Laden"), on_click=load_preset).props("outline dense")
 
@@ -85,6 +106,10 @@ def settings_form(on_create, solo: bool = False):
                           on_change=lambda e: c.update(max_teams=int(e.value or 1))).classes("w-32")
                 ui.number(tr("Zufalls-Seed (leer = zufällig)"), value=c.get("seed"),
                           on_change=lambda e: c.update(seed=int(e.value) if e.value not in (None, "") else None)).classes("w-56")
+                ui.switch(tr("Woche abspielen (Beamer)"), value=c.get("projector_replay", False),
+                          on_change=lambda e: c.update(projector_replay=e.value)).tooltip(
+                    tr("Nach jeder Stufe kann die Spielleitung die Woche mit der Katastrophe (oder die schwierigste "
+                       "Woche) auf dem Beamer abspielen. Aus: kein Knopf, keine Wiedergabe."))
         with ui.expansion(tr("Budget & Token"), icon="savings").classes("w-full"):
             with ui.row().classes("gap-2 flex-wrap"):
                 ui.number(tr("Wert eines Bau-Tokens (Mrd. €)"), value=c["token_value_bn"], min=1, max=100, step=1,
@@ -120,21 +145,24 @@ def settings_form(on_create, solo: bool = False):
                               on_change=lambda e, i=i: c["disaster_probability"].__setitem__(i, float(e.value or 0))).classes("w-40")
         with ui.expansion(tr("Punkteschwellen (Fortgeschritten)"), icon="tune").classes("w-full"):
             ui.label(tr("Werte für 5, 4, 3, 2, 1 Punkte, kommagetrennt.")).classes("ptz-muted")
-            ui.input(tr("Versorgungslücke (Stunden)"), value=", ".join(map(str, c["lole_thresholds"])),
-                     on_change=lambda e: _set_list(c, "lole_thresholds", e.value)).classes("w-96")
+            bad = holder["bad"]
+            ui.input(tr("Versorgungslücke (Stunden)"), value=", ".join(map(str, c["lole_thresholds"])), validation=_list_error,
+                     on_change=lambda e: _set_list(c, "lole_thresholds", e.value, bad)).classes("w-96")
             for i in range(c["stages"]):
                 with ui.row().classes("gap-2"):
-                    ui.input(tr("CO₂-frei % Stufe {0}", i + 1), value=", ".join(map(str, c["clean_thresholds"][i])),
-                             on_change=lambda e, i=i: _set_list(c["clean_thresholds"], i, e.value)).classes("w-64")
+                    ui.input(tr("CO₂-frei % Stufe {0}", i + 1), value=", ".join(map(str, c["clean_thresholds"][i])), validation=_list_error,
+                             on_change=lambda e, i=i: _set_list(c["clean_thresholds"], i, e.value, bad)).classes("w-64")
                     if c.get("co2_mt_thresholds"):
-                        ui.input(tr("CO₂ Mt Stufe {0}", i + 1), value=", ".join(map(str, c["co2_mt_thresholds"][i])),
-                                 on_change=lambda e, i=i: _set_list(c["co2_mt_thresholds"], i, e.value)).classes("w-64")
-                    ui.input(tr("Kosten €/MWh Stufe {0}", i + 1), value=", ".join(map(str, c["cost_thresholds"][i])),
-                             on_change=lambda e, i=i: _set_list(c["cost_thresholds"], i, e.value)).classes("w-72")
+                        ui.input(tr("CO₂ Mt Stufe {0}", i + 1), value=", ".join(map(str, c["co2_mt_thresholds"][i])), validation=_list_error,
+                                 on_change=lambda e, i=i: _set_list(c["co2_mt_thresholds"], i, e.value, bad)).classes("w-64")
+                    ui.input(tr("Kosten €/MWh Stufe {0}", i + 1), value=", ".join(map(str, c["cost_thresholds"][i])), validation=_list_error,
+                             on_change=lambda e, i=i: _set_list(c["cost_thresholds"], i, e.value, bad)).classes("w-72")
         with ui.row().classes("items-end gap-2 mt-2"):
             name = ui.input(tr("Als Vorlage speichern unter")).classes("w-56")
 
             def save_preset():
+                if not thresholds_valid():
+                    return
                 nm = safe_preset_name(name.value)
                 if not nm:
                     ui.notify(tr("Bitte einen Namen eingeben (Buchstaben, Ziffern, Leerzeichen, - und _)"), type="warning")
@@ -144,21 +172,75 @@ def settings_form(on_create, solo: bool = False):
                 ui.notify(tr("Vorlage „{0}“ gespeichert", nm), type="positive")
             ui.button(tr("Speichern"), on_click=save_preset).props("outline dense")
         ui.button(tr("Einzelspiel starten") if solo else tr("Spiel erstellen"),
-                  on_click=lambda: on_create(holder["cfg"])).props("color=primary size=lg").classes("mt-4")
+                  on_click=lambda: thresholds_valid() and on_create(holder["cfg"])).props("color=primary size=lg").classes("mt-4")
+
+    def thresholds_valid() -> bool:
+        """Do not start a game (or save a preset) while a threshold field shows something other than 5 numbers."""
+        if holder["bad"] or not core.thresholds_ok(holder["cfg"]):
+            ui.notify(tr("Bitte die rot markierten Punkteschwellen korrigieren: Jede braucht genau 5 Werte."), type="warning")
+            return False
+        return True
 
     form()
 
 
-def _set_list(target, key, text):
+def _parse_list(text) -> tuple[list[float] | None, str | None]:
+    """Threshold field -> (exactly 5 numbers, None) or (None, error message)."""
     try:
         values = [float(x) for x in str(text).replace(";", ",").split(",") if x.strip()]
     except ValueError:
-        ui.notify(tr("Bitte nur Zahlen, durch Kommas getrennt"), type="warning")
+        return None, tr("Bitte nur Zahlen, durch Kommas getrennt")
+    if not all(math.isfinite(v) for v in values):   # float() also accepts "nan" and "inf"
+        return None, tr("Bitte nur Zahlen, durch Kommas getrennt")
+    if len(values) != 5:
+        return None, tr("Bitte genau 5 Werte angeben (für 5, 4, 3, 2, 1 Punkte).")
+    return values, None
+
+
+def _list_error(text) -> str | None:
+    """Validation of a threshold field: the message is shown in red under the field while typing."""
+    return _parse_list(text)[1]
+
+
+def _set_list(target, key, text, bad: set):
+    """Store the thresholds only when the field holds exactly 5 numbers; remember invalid fields (blocks game start)."""
+    values, err = _parse_list(text)
+    if err:
+        bad.add((id(target), key))
         return
-    if not values or len(values) > 5:
-        ui.notify(tr("Bitte 1 bis 5 Werte angeben (für 5, 4, 3, 2, 1 Punkte)."), type="warning")
-        return
+    bad.discard((id(target), key))
     target[key] = values
+
+
+def system_check_row(teams_now=None, teams_max=12):
+    """Button "Systemcheck": measures a stage calculation on this computer and estimates how long a stage takes."""
+    async def run():
+        btn.props("loading")
+        out.set_text(tr("Testrechnung läuft … (ca. 10–30 Sekunden)"))
+        try:
+            info = await runtime.system_check()
+        except Exception as e:  # noqa: BLE001
+            out.set_text(tr("Systemcheck fehlgeschlagen: {0}", e))
+            return
+        finally:
+            btn.props(remove="loading")
+        now = teams_now() if teams_now else 0
+        lines = [tr("Testrechnung (Stufe 4, extremer Winter): {0} gleichzeitig in {1} s.", info["workers"],
+                    de(info["batch_s"], 0))]
+        counts = sorted({c for c in (now, teams_max) if c})
+        lines.append(tr("Geschätzte Rechenzeit pro Stufe: ") + ", ".join(
+            tr("{0} Teams ≈ {1} s", c, de(runtime.stage_seconds(info, c), 0)) for c in counts))
+        mem = tr(" | freier Arbeitsspeicher: {0} von {1} GB", de(info["free_gb"]), de(info["total_gb"], 0)) \
+            if "free_gb" in info else ""
+        lines.append(tr("Rechenprozesse: {0} | Prozessorkerne: {1}", info["workers"], info["cores"]) + mem)
+        if runtime.stage_seconds(info, max(counts)) > 120:
+            lines.append(tr("Das ist lang. Weniger Teams, oder – wenn genug Arbeitsspeicher frei ist (etwa 1,3 GB pro "
+                            "Prozess) – beim Start mehr Rechenprozesse wählen: -Workers N (Windows) bzw. --workers N."))
+        out.set_text("\n".join(lines))
+    with ui.row().classes("items-start gap-3"):
+        btn = ui.button(tr("Systemcheck"), icon="speed", on_click=run).props("outline").tooltip(
+            tr("Misst auf diesem Rechner, wie lange die Berechnung einer Stufe dauert."))
+        out = ui.label("").classes("ptz-muted whitespace-pre-line")
 
 
 # ----------------------------------------------------------------------------- dashboard
@@ -182,9 +264,22 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
                     a = assumptions()
                     ui.label(tr("Annahmen {0}: Verbrauch {1} TWh{2}CO₂-Preis {3} €/t{4}Erdgas {5} €/MWh", year, de(demand_total_twh(year), 0), SEP, de(a['prices']['co2'][year], 0), SEP, de(a['prices']['natural_gas'][year]))
                              ).classes("ptz-sub")
-                with ui.column().classes("items-center gap-0"):
+                with ui.column().classes("items-center gap-1"):
                     ui.label(tr("Spiel-PIN")).classes("ptz-muted")
                     ui.label(st["pin"]).classes("text-5xl font-extrabold tracking-widest")
+                    ui.button(tr("Beamer-Ansicht"), icon="cast",
+                              on_click=lambda: ui.navigate.to("/beamer", new_tab=True)).props("outline dense").tooltip(
+                        tr("Öffnet in einem neuen Tab, was alle sehen dürfen (ohne Team-Links und Steuerung) – "
+                           "dieses Fenster auf den Beamer ziehen."))
+
+                    def set_replay(e):
+                        cfg["projector_replay"] = bool(e.value)
+                        rt.touch()
+                        controls.refresh()
+                    ui.switch(tr("Woche abspielen"), value=cfg.get("projector_replay", False),
+                              on_change=set_replay).props("dense").tooltip(
+                        tr("Nach jeder Stufe die Woche mit der Katastrophe (oder die schwierigste Woche) auf dem "
+                           "Beamer abspielen können."))
             rules.stage_timeline(cfg, s)
         if st["phase"] in ("lobby", "build"):
             rules.stage_banner(cfg, s)
@@ -206,10 +301,33 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
                 if not st["teams"]:
                     ui.label(tr("Warte auf Teams …")).classes("ptz-muted")
             elif ph == "build":
-                async def close():
+                async def close_now():
                     btn.props("loading")
                     await rt.close_and_resolve()
                     refresh()
+
+                async def close():
+                    """One accidental click would calculate everyone's half-finished plans: ask while teams are not
+                    ready (with all teams ready, end at once)."""
+                    if st["phase"] != "build":   # second host tab / double click
+                        return refresh()
+                    waiting = [t["name"] for t in st["teams"].values() if not t.get("ready")]
+                    if not waiting:
+                        return await close_now()
+                    with dialog_host, ui.dialog() as dlg, ui.card().classes("ptz-card max-w-lg"):
+                        ui.label(tr("Bauphase wirklich beenden?")).classes("ptz-h2").style("margin-top:0")
+                        ui.label(tr("{0} von {1} Teams haben noch nicht „Fertig“ gemeldet: {2}", len(waiting),
+                                    len(st["teams"]), ", ".join(waiting))).classes("text-base")
+                        ui.label(tr("Ihre Pläne werden so berechnet, wie sie gerade sind. Das lässt sich nicht rückgängig "
+                                    "machen.")).classes("ptz-muted")
+
+                        async def yes():
+                            dlg.close()
+                            await close_now()
+                        with ui.row().classes("w-full justify-end gap-2 mt-2"):
+                            ui.button(tr("Abbrechen"), on_click=dlg.close).props("flat")
+                            ui.button(tr("Trotzdem beenden"), on_click=yes).props("color=positive unelevated")
+                    dlg.open()
                 btn = ui.button(tr("Bauphase beenden & Jahr simulieren"), on_click=close).props("color=positive size=lg")
 
                 def add_time(m):
@@ -256,6 +374,12 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
                              ).classes("text-red-700")
                 ui.button(tr("Spiel beenden & Siegerehrung") if last else tr("Stufe {0} starten", st['stage'] + 2),
                           on_click=nxt).props("color=primary size=lg" + (" outline" if failed else ""))
+                if cfg.get("projector_replay"):
+                    def replay():
+                        rt.replay_request = (st["stage"], rt.replay_request[1] + 1)
+                        ui.notify(tr("Die Beamer-Ansicht spielt die Woche ab (Tab „Beamer-Ansicht“ muss offen sein)."))
+                    ui.button(tr("Woche auf dem Beamer abspielen"), icon="play_circle", on_click=replay).props(
+                        "outline size=lg")
             elif ph == "finished":
                 ui.label(tr("🏆 Spiel beendet")).classes("text-xl font-bold")
             if ph != "finished":
@@ -294,17 +418,22 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
         rows = []
         for t in st["teams"].values():
             limit = cfg["simulations_per_stage"] + t.get("sims_extra", 0)
-            rows.append({"id": t["id"], "name": t["name"], "ip": rt.ips.get(t["id"], ""), "status": tr(t["status"]) + (" ✔" if t.get("ready") else ""),
+            ips = rt.device_ips(t["id"]) or ([rt.ips[t["id"]]] if t["id"] in rt.ips else [])
+            rows.append({"id": t["id"], "name": t["name"], "ip": ", ".join(ips), "devices": rt.device_count(t["id"]),
+                         "status": tr(t["status"]) + (" ✔" if t.get("ready") else ""),
                          "sims": f"{t['sims_used']}/{limit}",
                          "token": core.tokens_left(st, t["id"]) if st["phase"] == "build" else "",
                          "punkte": core.total_points(t)})
         ui.label(tr("Teams ({0})", len(rows))).classes("text-lg font-bold")
         cols = [{"name": "name", "label": tr("Team"), "field": "name", "align": "left"},
+                {"name": "devices", "label": tr("Geräte"), "field": "devices"},
                 {"name": "status", "label": tr("Status"), "field": "status"},
                 {"name": "token", "label": tr("Token übrig"), "field": "token"},
                 {"name": "sims", "label": tr("Simulationen"), "field": "sims"},
                 {"name": "punkte", "label": tr("Punkte"), "field": "punkte"}]
         tbl = ui.table(rows=rows, columns=cols, row_key="id").props(f'no-data-label="{tr("Keine Daten vorhanden.")}"').classes("w-full")
+        tbl.add_slot("body-cell-devices", """
+            <q-td :props="props" :title="props.row.ip">{{ props.value }}</q-td>""")   # hover: device addresses
         tbl.add_slot("body-cell-sims", """
             <q-td :props="props">
               <q-btn dense flat size="sm" icon="remove" @click="$parent.$emit('fewer', props.row.id)" title="MINUS"/>
@@ -313,9 +442,29 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
             </q-td>""".replace("TITLE", tr("+1 Simulation")).replace("MINUS", tr("−1 Simulation")))
         tbl.add_slot("body-cell-name", """
             <q-td :props="props" :title="props.row.ip">{{ props.value }}
+              <q-btn dense flat size="sm" icon="devices" color="grey" @click="$parent.$emit('link', props.row.id)"
+                     title="LINK"/>
               <q-btn dense flat size="sm" icon="delete" color="grey" @click="$parent.$emit('remove', props.row.id)"
                      title="TITLE"/>
-            </q-td>""".replace("TITLE", tr("Team entfernen")))
+            </q-td>""".replace("TITLE", tr("Team entfernen")).replace("LINK", tr("Gerät für dieses Team verbinden")))
+
+        def link(e):
+            t = st["teams"].get(e.args)
+            if not t:
+                return
+            base = join_urls[0] if join_urls else ""
+
+            def reset():
+                if t["id"] in st["teams"]:
+                    core.reset_team_access(st, t["id"])
+                    rt.touch()
+                    ui.notify(tr("Neuer Link und Code für „{0}“ – alle Geräte des Teams wurden abgemeldet.", t["name"]),
+                              type="positive")
+                    link(e)   # show the new code at once
+            team_link_dialog(dialog_host, team_link_url(base, st["pin"], t["id"], t["secret"]), t["name"],
+                             core.team_short_code(st, t["id"]), f"{base}/join", st["pin"], for_host=True, on_reset=reset)
+            rt.touch()
+        tbl.on("link", link)
 
         def remove(e):
             t = st["teams"].get(e.args)
@@ -324,7 +473,7 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
             if st["phase"] == "resolving":
                 ui.notify(tr("Während der Berechnung nicht möglich."), type="warning")
                 return
-            with ui.dialog() as dlg, ui.card():
+            with dialog_host, ui.dialog() as dlg, ui.card():   # not inside the table: it is rebuilt every second
                 ui.label(tr("Team „{0}“ endgültig entfernen?", t['name']))
                 with ui.row():
                     def yes():
@@ -376,68 +525,32 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
             ui.label(tr("Gilt sofort und für die weiteren Stufen. +/− in der Tabelle: nur dieses Team, nur diese Stufe."
                         )).classes("ptz-muted")
 
+    def teams_limit():
+        """Max. number of teams, changeable during the game. Below the number of teams: nobody is removed, only
+        new teams cannot join."""
+        def apply(e):
+            if e.value is None:
+                return
+            cfg["max_teams"] = max(1, min(50, int(e.value)))
+            rt.touch()
+        if st["phase"] == "finished":
+            return
+        with ui.row().classes("items-center gap-1"):
+            ui.label(tr("Max. Teams:")).classes("font-bold")
+            ui.button(icon="remove", on_click=lambda: num.set_value(max(1, int(num.value or 1) - 1))).props(
+                "dense flat round")
+            num = ui.number(value=cfg["max_teams"], min=1, max=50, step=1, on_change=apply).props(
+                "dense outlined").classes("w-20")
+            ui.button(icon="add", on_click=lambda: num.set_value(min(50, int(num.value or 1) + 1))).props(
+                "dense flat round")
+            ui.label(tr("Gilt sofort. Weniger als angemeldet entfernt niemanden – es kommen nur keine neuen Teams dazu."
+                        )).classes("ptz-muted")
+
     @ui.refreshable
     def results_box():
-        if not any(t["history"] for t in st["teams"].values()):
-            return
-        s_res = max(h["stage"] for t in st["teams"].values() for h in t["history"])
-        luck = st["luck"][s_res]
-        with ui.card().classes("w-full ptz-card bg-amber-50"):
-            ui.label(tr("Ereignisse Stufe {0}: ", s_res + 1) + core.describe_luck(luck)).classes("text-base")
-        lb = core.leaderboard(st)
+        projector.results_content(st)
         if st["phase"] == "finished":
-            with ui.row().classes("w-full justify-center items-end gap-6 my-4"):
-                for place, idx, h in [(2, 1, "h-24"), (1, 0, "h-36"), (3, 2, "h-16")]:
-                    if idx < len(lb):
-                        with ui.column().classes("items-center"):
-                            ui.label(lb[idx]["name"]).classes("text-xl font-bold")
-                            ui.label(tr("{0} Punkte", lb[idx]['total'])).classes("ptz-muted")
-                            ui.element("div").classes(f"w-28 {h} bg-amber-400 rounded-t-lg flex items-center "
-                                                      "justify-center text-3xl font-bold").props(f'innerHTML="{place}."')
-        ui.label(tr("Rangliste (alle bisherigen Stufen)")).classes("ptz-h2")
-        # team x stage matrix (points per stage)
-        head = "".join(tr("<th>Stufe {0}</th>", i + 1) for i in range(cfg["stages"]))
-        body_rows = []
-        for place, r in enumerate(lb, 1):
-            t = st["teams"][r["id"]]
-            hist = {h["stage"]: h for h in t["history"]}
-            cells = "".join(
-                f'<td><span class="ptz-chip" style="background:{points_color(round(hist[i]["stage_points"] / 3)) if i in hist else "#d1d5db"};font-size:1rem">'
-                f'{hist[i]["stage_points"] if i in hist else "–"}</span></td>' for i in range(cfg["stages"]))
-            body_rows.append(f"<tr><td><b>{place}.</b> {html.escape(r['name'])}</td>{cells}"
-                             f"<td><b style='font-size:1.2rem'>{r['total']}</b></td><td>{de(r['co2_gt'], 2)}</td></tr>")
-        ui.html(tr("<table class=\"ptz-table\" style=\"font-size:1.1rem\"><thead><tr><th>Team</th>{0}<th>Gesamt</th><th>CO₂ Gt</th></tr></thead><tbody>{1}</tbody></table>", head, "".join(body_rows))).classes("w-full")
-        ui.label(tr("Punkte je Kategorie")).classes("ptz-h3 mt-2")
-        cols = [{"name": k, "label": l, "field": k, "align": "left" if k == "name" else "right"} for k, l in
-                [("name", tr("Team")), ("total", tr("Gesamt")), ("reliability", tr("Versorgung")), ("clean", tr("Klimaschutz")),
-                 ("cost", tr("Kosten")), ("penalty", tr("Abzug")), ("co2_gt", tr("CO₂ Gt"))]]
-        ui.table(rows=[{**r, "co2_gt": de(r["co2_gt"], 2)} for r in lb], columns=cols, row_key="id").props(f'no-data-label="{tr("Keine Daten vorhanden.")}"').classes("w-full")
-        ui.plotly(charts.as_plot(charts.points_bar(lb))).classes("w-full")
-        teams = []
-        fleets = []
-        stage_rows = []
-        for t in st["teams"].values():
-            h = next((x for x in t["history"] if x["stage"] == s_res), None)
-            if h:
-                teams.append((t["name"], h["summary"]["generation_twh"]))
-                fleets.append((t["name"], h.get("cap", {})))
-                stage_rows.append({"name": t["name"], "pts": h["stage_points"], "lole": h["summary"]["lole_hours"],
-                                   "clean": de(h["summary"]["clean_share"]), "eur": de(h["cost"]["eur_per_mwh"], 0),
-                                   "co2": de(h["summary"]["co2_mt"]), "gkwh": de(core.co2_intensity(h["summary"]), 0),
-                                   "gkwh_imp": de(core.co2_intensity_with_imports(h["summary"]), 0),
-                                   "bl": ", ".join(core.LABELS[b] for b in h["backlash"])})
-        ui.label(tr("Stufe {0} im Detail", s_res + 1)).classes("text-lg font-bold mt-2")
-        cols2 = [{"name": k, "label": l, "field": k} for k, l in
-                 [("name", tr("Team")), ("pts", tr("Punkte")), ("lole", tr("Lücken-h")), ("clean", tr("CO₂-frei %")),
-                  ("eur", tr("€/MWh")), ("co2", tr("CO₂ Mt")), ("gkwh", tr("g CO₂/kWh")), ("gkwh_imp", tr("… mit Import-CO₂")),
-                  ("bl", tr("Gegenreaktion"))]]
-        ui.table(rows=stage_rows, columns=cols2, row_key="name").props(f'no-data-label="{tr("Keine Daten vorhanden.")}"').classes("w-full")
-        ui.label(tr("€/MWh = {0} ({1}).{2}g CO₂/kWh: heute ~{3} (UBA {4}, wie dort ohne Importe).", tr(COST_LABEL), tr(COST_NOTE), SEP, core.CO2_INTENSITY_TODAY[1], core.CO2_INTENSITY_TODAY[0])).classes("ptz-sub")
-        ui.label(tr("Strommix der Teams (TWh)")).classes("text-lg font-bold mt-2")
-        ui.plotly(charts.as_plot(charts.mix_bar(teams))).classes("w-full")
-        ui.label(tr("Kraftwerkspark der Teams (GW)")).classes("text-lg font-bold mt-2")
-        ui.plotly(charts.as_plot(charts.fleet_bar(fleets))).classes("w-full")
-        ui.label(tr("Installierte Leistung in dieser Stufe, inkl. Bestand. Fahrt mit der Maus über die Balken für die Werte; ein Klick auf die Legende blendet eine Technologie aus.")).classes("ptz-sub")
+            projector.debrief(st)
 
     def export_csv():
         buf = io.StringIO()
@@ -485,7 +598,10 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
         controls()
         lobby_box()
         sims_all()
+        teams_limit()
+        system_check_row(lambda: len(st["teams"]), cfg["max_teams"])
         teams_box()
         results_box()
+    dialog_host = ui.element("div")   # stable parent for dialogs (the boxes above are rebuilt when something changes)
     seen["v"] = rt.version
     ui.timer(1.0, tick)

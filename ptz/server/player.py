@@ -6,14 +6,14 @@ from __future__ import annotations
 import math
 import time
 
-from nicegui import ui
+from nicegui import app, ui
 
 from ptz.engine.model import assumptions, capacity_factors, demand_total_twh, fixed_capacities, peak_demand_mw
 from ptz.game import core, runner
 from ptz.server import charts, rules
 from ptz.server.runtime import Runtime
 from ptz.server.theme import (CAT, CSS, RISK_COLOR, RISK_DE, SEP, de, gw, points_color, tcolor, tdesc,
-                              ticon, SCROLL_JS)
+                              ticon, SCROLL_JS, qr_svg)
 from ptz.i18n import TDict, tr
 
 STAGE_LABELS = rules.STAGE_LABELS
@@ -154,12 +154,12 @@ def results_block(summary: dict, ev: dict, stage: int, cfg: dict, disp=None, sim
                 (tr("Import"), f"{de(summary.get('import_twh', 0))} TWh"),
                 (tr("Export"), f"{de(summary.get('export_twh', 0))} TWh")])
         with ui.expansion(tr("{0} im Detail", tr(COST_LABEL)), icon="euro").classes("flex-1 min-w-[260px] ptz-card"):
-            kv([(tr("Investitionen (Rate)"), f"{de(c['capex_bn'])} Mrd. €"),
-                (tr("Fixe Betriebskosten"), f"{de(c['fom_bn'])} Mrd. €"),
-                (tr("Brennstoff, CO₂, variabel"), f"{de(c['opex_bn'])} Mrd. €"),
-                (tr("Kreditaufschlag"), f"{de(c['borrow_bn'])} Mrd. €"),
-                (tr("Summe pro Jahr"), f"{de(c['total_bn'])} Mrd. €")]
-               + ([(tr("Dazu: Schaden durch Versorgungslücken"), f"{de(c.get('blackout_bn', 0))} Mrd. €")]
+            kv([(tr("Investitionen (Rate)"), tr("{0} Mrd. €", de(c['capex_bn']))),
+                (tr("Fixe Betriebskosten"), tr("{0} Mrd. €", de(c['fom_bn']))),
+                (tr("Brennstoff, CO₂, variabel"), tr("{0} Mrd. €", de(c['opex_bn']))),
+                (tr("Kreditaufschlag"), tr("{0} Mrd. €", de(c['borrow_bn']))),
+                (tr("Summe pro Jahr"), tr("{0} Mrd. €", de(c['total_bn'])))]
+               + ([(tr("Dazu: Schaden durch Versorgungslücken"), tr("{0} Mrd. €", de(c.get('blackout_bn', 0))))]
                   if c.get("blackout_bn", 0) > 0.005 else []))
             ui.label(tr("Nicht mit dem Strompreis vergleichbar ({0}). Der Schaden durch Versorgungslücken (10.000 €/MWh) zählt nur bei der Versorgung, nicht bei den Kosten-Punkten.", tr(COST_NOTE))).classes(
                 "ptz-muted")
@@ -209,12 +209,67 @@ def dispatch_panel(disp, event: dict | None, title: str):
     return plot
 
 
+def team_link_url(base: str, pin: str, tid: str, secret: str) -> str:
+    """Link that adds another device to a team (also brings a team back after its phone died)."""
+    return f"{base.rstrip('/')}/join?pin={pin}&team={tid}&code={secret}"
+
+
+def team_link_dialog(container, url: str, team_name: str, short_code: str, join_page: str, pin: str,
+                     for_host: bool = False, on_reset=None):
+    """QR code, link and short team code for another device of a team, in a dialog inside `container` (a parent that
+    is not rebuilt)."""
+    with container, ui.dialog() as dlg, ui.card().classes("ptz-card min-w-[300px] max-w-md items-center"):
+        ui.label(tr("Gerät für Team „{0}“ verbinden", team_name)).classes("ptz-h2 text-center").style("margin-top:0")
+        ui.html(qr_svg(url)).classes("w-56 h-56")
+        ui.label(tr("Mit dem anderen Gerät den QR-Code scannen oder diesen Link öffnen:")).classes("text-sm self-start")
+        ui.input(value=url).props("readonly dense outlined").classes("w-full")   # select and copy
+        ui.label(tr("Oder auf dem anderen Gerät {0} öffnen, die PIN {1} eingeben und dann diesen Team-Code:", join_page, pin)
+                 ).classes("text-sm self-start mt-2")
+        ui.label(core.format_short_code(short_code)).classes("text-4xl font-extrabold font-mono tracking-widest")
+        if for_host:
+            ui.label(tr("Wer diesen Link oder Code hat, spielt für das Team mit. Nur dem Team zeigen – nicht am Beamer.")
+                     ).classes("text-orange-800 text-sm")
+            if on_reset is not None:
+                def ask_reset():
+                    with container, ui.dialog() as conf, ui.card().classes("ptz-card max-w-md"):
+                        ui.label(tr("Neuen Link und Code für „{0}“ erzeugen?", team_name)).classes("ptz-h3")
+                        ui.label(tr("Alle Geräte des Teams werden abgemeldet und kommen nur mit dem neuen Code wieder "
+                                    "hinein. Der alte Link und Code gelten nicht mehr. Der Plan des Teams bleibt erhalten."))
+                        with ui.row().classes("w-full justify-end gap-2"):
+                            ui.button(tr("Abbrechen"), on_click=conf.close).props("flat")
+
+                            def yes():
+                                conf.close()
+                                dlg.close()
+                                on_reset()
+                            ui.button(tr("Neu erzeugen"), on_click=yes).props("color=negative unelevated")
+                    conf.open()
+                ui.button(tr("Neuen Link und Code erzeugen"), icon="lock_reset", on_click=ask_reset).props(
+                    "flat dense color=grey-8 no-caps")
+        else:
+            ui.label(tr("Alle Geräte eines Teams sehen und ändern denselben Plan. Wer diesen Link oder Code hat, spielt für "
+                        "euer Team mit – nur im Team weitergeben.")).classes("text-orange-800 text-sm")
+        ui.button(tr("Schließen"), on_click=dlg.close).props("flat")
+    dlg.open()
+
+
 def build_player(rt: Runtime, tid: str, solo: bool = False):
     st = rt.state
     cfg = st["cfg"]
     a = assumptions()
     ui.add_head_html(CSS + SCROLL_JS)
-    ui_state = {"tab": "Bauen", "fp": None, "hist_seen": len(st["teams"][tid]["history"]), "overview": st["stage"] == 0}
+    ui_state = {"tab": "Bauen", "fp": None, "hist_seen": len(st["teams"][tid]["history"]), "overview": st["stage"] == 0,
+                "input_at": 0.0, "noted_at": 0.0}
+    client = ui.context.client
+    request = client.request
+    my_secret = st["teams"][tid]["secret"]   # this page was opened with it; a new link and code log it out
+    base_url = f"{request.url.scheme}://{request.url.netloc}" if request is not None else ""
+    if not solo:   # count the open pages of the team for the game master (several tabs of one browser count once)
+        browser = str(app.storage.browser.get("id") or client.id)
+        ip = request.client.host if request is not None and request.client else ""
+        client.on_connect(lambda: rt.device_seen(tid, client.id, browser, ip))
+        client.on_disconnect(lambda: rt.device_gone(tid, client.id))
+        client.on_delete(lambda: rt.device_gone(tid, client.id))
 
     def team():
         return st["teams"][tid]
@@ -238,6 +293,7 @@ def build_player(rt: Runtime, tid: str, solo: bool = False):
         ui.run_javascript("window.ptzKeepScroll && window.ptzKeepScroll()")
 
     def act(fn, *args):
+        ui_state["input_at"] = time.monotonic()
         err = fn(st, tid, *args)
         if not notify_err(err):
             bump()
@@ -250,6 +306,7 @@ def build_player(rt: Runtime, tid: str, solo: bool = False):
 
     def act_quiet(fn, *args, after=None):
         """For sliders: apply without rebuilding the tab (a rebuild would interrupt dragging)."""
+        ui_state["input_at"] = time.monotonic()
         err = fn(st, tid, *args)
         if notify_err(err):
             body.refresh()
@@ -266,6 +323,11 @@ def build_player(rt: Runtime, tid: str, solo: bool = False):
         except (TypeError, ValueError):
             return None
         return v if math.isfinite(v) else None
+
+    def show_team_link():
+        url = team_link_url(base_url, st["pin"], tid, team()["secret"])
+        team_link_dialog(dialog_host, url, team()["name"], core.team_short_code(st, tid), f"{base_url}/join", st["pin"])
+        rt.touch()   # a code made just now for a team of an older saved game is kept
 
     # ---------------------------------------------------------------- sticky header
     @ui.refreshable
@@ -288,6 +350,9 @@ def build_player(rt: Runtime, tid: str, solo: bool = False):
                 with ui.column().classes("items-center gap-0 min-w-0").style("max-width:46vw"):
                     ui.label(tr("Bau-Token: {0} von {1} übrig", left, total)).classes("text-sm font-bold text-center")
                     ui.html(tr("<div style=\"max-width:min(340px,100%);line-height:0\">{0}</div>", "".join(squares)))
+            if not solo:   # wide screens: in the header; phones: below the page (the header is full there)
+                ui.button(icon="devices", on_click=show_team_link).props("flat round dense color=grey-8").classes(
+                    "max-sm:hidden").tooltip(tr("Weiteres Gerät verbinden"))
             with ui.column().classes("items-end gap-0 shrink-0"):
                 ui.label(tr("Punkte")).classes("ptz-muted")
                 ui.label(str(core.total_points(t))).classes("ptz-big")
@@ -690,6 +755,7 @@ def build_player(rt: Runtime, tid: str, solo: bool = False):
                 portfolio_panel()
 
     # ---------------------------------------------------------------- influence tab
+    @ui.refreshable
     def influence_tab():
         t = team()
         d = t["draft"]
@@ -730,8 +796,9 @@ def build_player(rt: Runtime, tid: str, solo: bool = False):
                             if used:
                                 ui.label(tr("✔ eingesetzt in Stufe {0}", t['influence_used'][key] + 1)).classes("text-green-700 font-bold")
                             else:
+                                # explicit "on"/"off" (not a toggle): two devices pressing at once agree
                                 ui.button(tr("Gewählt – zurücknehmen") if chosen else tr("Einsetzen"),
-                                          on_click=lambda k=key: act(core.toggle_influence, k)).props(
+                                          on_click=lambda k=key, on=not chosen: act(core.set_influence, k, on)).props(
                                     ("outline" if chosen else "color=purple-8 unelevated") + ("" if ed else " disable"))
         price = cfg["influence_token_price"]
         with ui.row().classes("items-center gap-2 mt-3"):
@@ -764,11 +831,25 @@ def build_player(rt: Runtime, tid: str, solo: bool = False):
         if res and res["stage"] == st["stage"]:
             ui.label(tr("Ergebnis der Simulation von {0} Uhr", time.strftime('%H:%M', time.localtime(res['time'])))).classes(
                 "ptz-h2")
+            sim_outdated()
             if res.get("prev"):
                 sim_compare(res)
             results_block(res["summary"], {**res["eval"], "cap": res.get("cap")}, st["stage"], cfg, res["dispatch"],
                           sim=True)
             dispatch_panel(res["dispatch"], None, tr("Simulierte Stromversorgung"))
+
+    @ui.refreshable
+    def sim_outdated():
+        """Note when the plan changed after the simulation (on this or another device of the team)."""
+        res = rt.sim.get(tid)
+        if res and res["stage"] == st["stage"] and st["phase"] == "build" and res.get("plan") \
+                and res["plan"] != core.plan_signature(st, tid):
+            with ui.row().classes("items-center gap-2 w-full").style(
+                    "background:#fff7ed;border:1px solid #fdba74;border-radius:8px;padding:8px 12px"):
+                ui.icon("update", size="sm").classes("text-orange-700")
+                ui.label(tr("Ihr habt euren Plan seit diesem Test geändert – das Ergebnis gilt für den Plan von {0} Uhr. "
+                            "Zum Prüfen erneut simulieren.", time.strftime('%H:%M', time.localtime(res['time'])))
+                         ).classes("text-orange-900")
 
     def stage_compare(stage: int) -> str | None:
         """'All teams in this stage' line: average points per category and own rank (only with several teams)."""
@@ -979,7 +1060,27 @@ def build_player(rt: Runtime, tid: str, solo: bool = False):
         header.refresh()
         body.refresh()
 
+    def refresh_after_team_change():
+        """Another device of the team changed the plan: redraw only what shows the plan, not the whole page (keeps the
+        scroll position, open sections and charts), and say so now and then."""
+        header.refresh()
+        if st["phase"] == "build":
+            if ui_state["tab"] == "Bauen":
+                build_tab.refresh()
+            elif ui_state["tab"] == "Einfluss":
+                influence_tab.refresh()
+            elif ui_state["tab"] == "Simulator":
+                sim_outdated.refresh()
+        if time.monotonic() - ui_state["noted_at"] > 20:
+            ui_state["noted_at"] = time.monotonic()
+            ui.notify(tr("Ein anderes Gerät eures Teams hat etwas geändert."), type="info", position="bottom",
+                      timeout=2500)
+
     def tick():
+        if tid in st["teams"] and team()["secret"] != my_secret:   # the game master made a new link and code
+            timer.cancel()
+            ui.navigate.to(f"/join?pin={st['pin']}")
+            return
         if tid not in st["teams"]:   # removed by the host
             timer.cancel()
             ui.navigate.to(f"/join?pin={st['pin']}" if not solo else "/")
@@ -999,6 +1100,12 @@ def build_player(rt: Runtime, tid: str, solo: bool = False):
         fp = fingerprint()
         if fp != ui_state["fp"]:
             old = ui_state["fp"] or (None, None)
+            if len(old) == len(fp) and old[:8] == fp[:8] and old[9:] == fp[9:]:   # only "rev": another device of
+                if time.monotonic() - ui_state["input_at"] < 2.0:                   # the team changed the plan
+                    return   # this device is in the middle of an input (e.g. dragging a slider): try again next second
+                ui_state["fp"] = fp
+                refresh_after_team_change()
+                return
             if fp[:2] != old[:2] and st["phase"] in ("results", "finished"):
                 ui_state["tab"] = "Ergebnisse"
             if fp[:2] != old[:2] and st["phase"] == "build":
@@ -1013,6 +1120,10 @@ def build_player(rt: Runtime, tid: str, solo: bool = False):
             timer_label = ui.label("").classes("text-xl font-extrabold text-red-700")
     with ui.column().classes("w-full max-w-7xl mx-auto p-2 gap-2"):
         body()
+    if not solo:
+        with ui.row().classes("w-full justify-center sm:hidden mb-10"):
+            ui.button(tr("Weiteres Gerät verbinden"), icon="devices", on_click=show_team_link).props(
+                "flat no-caps color=grey-8")
     dialog_host = ui.element("div")   # stable parent for dialogs (body/tab content gets rebuilt)
     ui_state["fp"] = fingerprint()
     timer = ui.timer(1.0, tick)

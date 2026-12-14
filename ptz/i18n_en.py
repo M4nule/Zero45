@@ -189,6 +189,8 @@ EN = {
         "Game master – login",
     "Falsches Passwort":
         "Wrong password",
+    "Zu viele falsche Passwörter. Bitte in 10 Minuten erneut versuchen.":
+        "Too many wrong passwords. Please try again in 10 minutes.",
     "Anmelden":
         "Log in",
     "Mein Team":
@@ -246,15 +248,15 @@ EN = {
     "Jahr":
         "Year",
     "Punkte Versorgung":
-        "Points supply",
+        "Supply points",
     "Punkte Klimaschutz":
-        "Points climate",
+        "Climate points",
     "davon Anteil":
         "of which share",
     "davon Ausstoß":
         "of which emissions",
     "Punkte Kosten":
-        "Points costs",
+        "Cost points",
     "Lücken-Stunden":
         "Gap hours",
     "CO2-frei %":
@@ -294,7 +296,7 @@ EN = {
     "Stufe {0} im Detail":
         "Stage {0} in detail",
     "€/MWh = {0} ({1}).{2}g CO₂/kWh: heute ~{3} (UBA {4}, wie dort ohne Importe).":
-        "€/MWh = {0} ({1}).{2}g CO₂/kWh: today ~{3} (UBA {4}, like there without imports).",
+        "€/MWh = {0} ({1}).{2}g CO₂/kWh: today ~{3} (UBA {4}, also without imports).",
     "Strommix der Teams (TWh)":
         "Electricity mix of the teams (TWh)",
     "Kraftwerkspark der Teams (GW)":
@@ -304,7 +306,7 @@ EN = {
     "Laden":
         "Load",
     "Ablauf":
-        "Schedule",
+        "Game flow",
     "Budget & Token":
         "Budget & tokens",
     "Zufall & Ereignisse":
@@ -316,7 +318,7 @@ EN = {
     "Versorgungslücke (Stunden)":
         "Supply gap (hours)",
     "Als Vorlage speichern unter":
-        "Save as preset under",
+        "Save as preset named",
     "Bitte einen Namen eingeben (Buchstaben, Ziffern, Leerzeichen, - und _)":
         "Please enter a name (letters, digits, spaces, - and _)",
     "Speichern":
@@ -360,7 +362,7 @@ EN = {
     "Zufalls-Seed (leer = zufällig)":
         "Random seed (empty = random)",
     "Wert eines Bau-Tokens (Mrd. €)":
-        "Value of a build token (bn €)",
+        "Value of a build token (€ bn)",
     "Max. Kredit-Token pro Stufe":
         "Max. credit tokens per stage",
     "Einfluss-Token zu Beginn":
@@ -374,7 +376,7 @@ EN = {
     "Stufe 1 starten":
         "Start stage 1",
     "Ereignisse Stufe {0}: ":
-        "Events stage {0}: ",
+        "Events in stage {0}: ",
     "Timer Stufe {0} (Min., 0 = aus)":
         "Timer stage {0} (min, 0 = off)",
     "Bau-Token Stufe {0}":
@@ -484,11 +486,11 @@ EN = {
     "Simulierte Stromversorgung":
         "Simulated power supply",
     "Pkt Versorgung":
-        "Pts supply",
+        "Supply pts",
     "Pkt Klimaschutz":
-        "Pts climate",
+        "Climate pts",
     "Pkt Kosten":
-        "Pts costs",
+        "Cost pts",
     "CO₂ Mt/Jahr":
         "CO₂ Mt/year",
     "CO₂ kumuliert Gt":
@@ -506,7 +508,7 @@ EN = {
     "Woche wählen":
         "Choose week",
     "<b>Kraftwerke</b> ({0}): nur steuerbare Kraftwerke – sie liefern auch in einer tagelangen Dunkelflaute. Wind und Sonne zählen nicht, Laufwasser halb. Auf Wasserstoff umgerüstete Gasturbinen zählen nur so weit, wie Import und voller Speicher sie 2 Wochen lang versorgen (Dauer der kalten Dunkelflaute im Spiel).<br><br><b>Speicher & Flex</b> (bis {1}): Batterien, Pumpspeicher und flexible Verbraucher helfen bei kurzen Spitzen (Abend), sind aber nach einigen Stunden erschöpft. Ampel: grün ab +10 %, gelb ab 0 %.<br><br><b>Leitungen</b> (bis {2}): Importe – aber nur, wenn die Nachbarn Strom übrig haben; bei europaweiter Flaute fehlen sie. Ampel deshalb strenger: grün ab +30 %, gelb ab +15 %. Testläufe: Wer bei beiden Ampeln grün ist, hat auch im extremen Winter kaum Lücken.<br><br>Vergleich mit der Spitzenlast im Normaljahr – in schwierigen Jahren liegt sie höher.":
-        "<b>Power plants</b> ({0}): dispatchable plants only – they deliver even in dark doldrums lasting several days. Wind and sun do not count, run-of-river counts half. Gas turbines converted to hydrogen only count as far as imports and a full storage can supply them for 2 weeks (the length of the cold dark doldrums in the game).<br><br><b>Storage & flex</b> (up to {1}): batteries, pumped hydro and flexible demand help with short peaks (evening) but run out after a few hours. Traffic light: green from +10 %, yellow from 0 %.<br><br><b>Interconnectors</b> (up to {2}): imports – but only if the neighbours have power to spare; in a Europe-wide lull they are missing. That is why this light is stricter: green from +30 %, yellow from +15 %. Test runs: whoever is green on both lights has hardly any gaps even in the extreme winter.<br><br>Compared with the peak load in a normal year – in difficult years it is higher.",
+        "<b>Power plants</b> ({0}): dispatchable plants only – they deliver even in dark doldrums lasting several days. Wind and sun do not count, run-of-river counts half. Gas turbines converted to hydrogen only count as far as imports and full storage can supply them for 2 weeks (the length of the cold dark doldrums in the game).<br><br><b>Storage & flex</b> (up to {1}): batteries, pumped hydro and flexible demand help with short peaks (evening) but run out after a few hours. Traffic light: green from +10 %, yellow from 0 %.<br><br><b>Interconnectors</b> (up to {2}): imports – but only if the neighbours have power to spare; in a Europe-wide lull they are missing. That is why this light is stricter: green from +30 %, yellow from +15 %. Test runs: teams that are green on both lights have hardly any gaps even in the extreme winter.<br><br>Compared with the peak load in a normal year – in difficult years it is higher.",
     "<div class=\"text-sm\" style=\"color:#b45309\">H₂-Turbinen: {0}, davon gesichert {1} – der Wasserstoff reicht nicht für 2 Wochen Volllast.</div>":
         "<div class=\"text-sm\" style=\"color:#b45309\">H₂ turbines: {0}, of which firm {1} – the hydrogen does not last for 2 weeks at full load.</div>",
     " (−{0} % durch eigenen Lerneffekt)":
@@ -532,7 +534,7 @@ EN = {
     "Bestehende Kraftwerke":
         "Existing power plants",
     "Weiterbetreiben kostet fixe Betriebskosten. Stilllegen ist endgültig.":
-        "Keeping them costs fixed operating costs. Retiring is final.",
+        "Keeping them running costs fixed operating costs. Retiring is final.",
     "Feste Anlagen":
         "Fixed plants",
     "Gibt es in jedem Portfolio – nicht ausbaubar, nicht stilllegbar.":
@@ -594,7 +596,7 @@ EN = {
     "Gesichert / Spitzenlast":
         "Firm / peak load",
     "Puffer Kraftwerke":
-        "Buffer power plants",
+        "Power plant buffer",
     "+ Speicher & Flex":
         "+ storage & flex",
     "+ Leitungen":
@@ -776,7 +778,7 @@ EN = {
     "Das Jahr wird simuliert …":
         "Simulating the year …",
     "davon auf H₂":
-        "of which on H₂",
+        "of which converted to H₂",
     "✔ Fertig gemeldet":
         "✔ Marked as ready",
     "Doch noch ändern":
@@ -800,7 +802,7 @@ EN = {
     "✔ Gewählt":
         "✔ Chosen",
     "Verschieben + Verzicht: ":
-        "Shifting + curtailing: ",
+        "Shifting + demand reduction: ",
     "Gewählt – zurücknehmen":
         "Chosen – undo",
     "Einsetzen":
@@ -866,7 +868,7 @@ EN = {
     "Testen":
         "Test",
     "Mit dem Simulator ausprobieren ({0}× pro Stufe). Er rechnet ohne Zufall.":
-        "Try it out with the simulator ({0}× per stage). It calculates without chance.",
+        "Try it out with the simulator ({0}× per stage). It calculates without random events.",
     "Ändern geht noch, bis die Spielleitung die Bauphase schließt. Danach gilt es.":
         "You can still make changes until the game master closes the build phase. After that it counts.",
     "Jahr simulieren":
@@ -952,9 +954,9 @@ EN = {
     "Feste Anlagen – hat jedes Team, nicht veränderbar. Sie folgen einem festen Fahrplan: alte Anlagen gehen vom Netz, die Leitungen ins Ausland werden automatisch ausgebaut.":
         "Fixed plants – every team has them, they cannot be changed. They follow a fixed schedule: old plants go offline, the interconnectors to other countries are expanded automatically.",
     "1. **Erst testen, dann fertig melden.** Der Simulator kennt keinen Zufall – plant Reserve ein.\n2. **Bau-Token aufbrauchen** – übrige verfallen.\n3. **Wind und Sonne allein reichen nicht.** An windstillen Winterabenden muss trotzdem Strom da sein. Haltet die gesicherte Leistung über der Spitzenlast.\n4. **Batterien helfen für Stunden, nicht für Wochen.** Für lange Flauten braucht ihr Gas, Biomasse oder Wasserstoff.\n5. **Früh an Wasserstoff denken:** Er wirkt erst eine Stufe nach dem Einfluss-Token. Eigener Wasserstoff braucht drei Bausteine (Elektrolyse, Speicher, umgerüstete Gasturbinen), Import das Wasserstoff-Netz. Ohne Wasserstoff wird 2045 kaum klimaneutral.\n6. **Stufe 2 ist der große Sprung:** viel mehr Verbrauch, viel weniger Kohle – schon in Stufe 1 vorsorgen.\n7. **CO₂ Stufe für Stufe senken:** Die Grenze für den Ausstoß sinkt jede Stufe (oben in der Übersicht: „CO₂-Ziel“). Gaskraftwerke laufen, wann immer sie gebraucht werden – weniger CO₂ gibt es nur mit mehr Ökostrom, Speichern, Wasserstoff-Umrüstung oder durch Stilllegen alter Kraftwerke.":
-        "1. **Test first, then mark as ready.** The simulator knows no chance – plan a reserve.\n2. **Use up your build tokens** – leftovers expire.\n3. **Wind and sun alone are not enough.** On windless winter evenings there must still be power. Keep the firm capacity above the peak load.\n4. **Batteries help for hours, not for weeks.** For long lulls you need gas, biomass or hydrogen.\n5. **Think about hydrogen early:** it only takes effect one stage after the influence token. Your own hydrogen needs three building blocks (electrolysis, storage, converted gas turbines), imports need the hydrogen grid. Without hydrogen, 2045 will hardly be climate-neutral.\n6. **Stage 2 is the big jump:** much more demand, much less coal – prepare already in stage 1.\n7. **Cut CO₂ stage by stage:** the emission limit falls every stage (at the top of the overview: “CO₂ target”). Gas power plants run whenever they are needed – less CO₂ only comes with more green power, storage, hydrogen conversion or by retiring old power plants.",
+        "1. **Test first, then mark as ready.** The simulator has no random events – plan a reserve.\n2. **Use up your build tokens** – leftovers expire.\n3. **Wind and sun alone are not enough.** On windless winter evenings there must still be power. Keep the firm capacity above the peak load.\n4. **Batteries help for hours, not for weeks.** For long lulls you need gas, biomass or hydrogen.\n5. **Think about hydrogen early:** it only takes effect one stage after the influence token. Your own hydrogen needs three building blocks (electrolysis, storage, converted gas turbines), imports need the hydrogen grid. Without hydrogen, 2045 will hardly be climate-neutral.\n6. **Stage 2 is the big jump:** much more demand, much less coal – prepare already in stage 1.\n7. **Cut CO₂ stage by stage:** the emission limit falls every stage (at the top of the overview: “CO₂ target”). Gas power plants run whenever they are needed – less CO₂ only comes with more green power, storage, hydrogen conversion or by retiring old power plants.",
     "Deutschland als ein Netz ohne Engpässe, alle **8.760 Stunden** eines Jahres. Die Nachbarländer sind vereinfacht als ein Markt abgebildet, mit ihrem eigenen Wetter und Verbrauch, einem Speicher (Wasserkraft in Norwegen und den Alpen) und einer festen Abnahme für deutschen Überschuss.":
-        "Germany as one grid without bottlenecks, all **8,760 hours** of a year. The neighbouring countries are simplified as one market, with their own weather and demand, a storage (hydropower in Norway and the Alps) and a fixed uptake for German surplus power.",
+        "Germany as one grid without bottlenecks, all **8,760 hours** of a year. The neighbouring countries are simplified as one market, with their own weather and demand, storage (hydropower in Norway and the Alps) and a fixed uptake for German surplus power.",
     "In jeder Stunde laufen die **günstigsten** Anlagen zuerst. Speicher laden bei Überschuss und liefern bei Knappheit. Das Modell kennt das ganze Jahr im Voraus.":
         "In every hour the **cheapest** plants run first. Storage charges when there is a surplus and delivers when power is scarce. The model knows the whole year in advance.",
     "**Kosten** = Investitionen (verteilt über die Lebensdauer, 5 % Zins) + Betriebskosten + Brennstoff und CO₂ + Importe − Exporterlöse + Kredit- und Einfluss-Kosten, geteilt durch den Verbrauch. Alte Anlagen zählen nur mit ihren Betriebskosten. Fehlender Strom wird als Schaden angezeigt (10.000 €/MWh), kostet aber nur Versorgungs-Punkte, keine Kosten-Punkte.":
@@ -962,7 +964,7 @@ EN = {
     "**CO₂-frei** = (Verbrauch + Export − Import − fossiler Strom) ÷ Verbrauch, höchstens 100 %. CO₂-frei sind Wind, Sonne, Wasser, Biomasse, Wasserstoff und die Hälfte der Abfallverbrennung.":
         "**CO₂-free** = (demand + exports − imports − fossil power) ÷ demand, at most 100 %. CO₂-free are wind, sun, hydro, biomass, hydrogen and half of waste incineration.",
     "**CO₂-Ausstoß** zählt nur in Deutschland, wie im Klimaschutzgesetz. Das CO₂ der Importe wird getrennt angezeigt.":
-        "**CO₂ emissions** only count in Germany, as in the Climate Protection Act. The CO₂ of imports is shown separately.",
+        "**CO₂ emissions** only count in Germany, as in the Climate Change Act. The CO₂ of imports is shown separately.",
     "**Klimaschutz-Punkte** = der schlechtere Wert aus den Punkten für den Anteil und für den Ausstoß. So helfen Exporte nicht gegen zu viel CO₂ und Importe nicht gegen einen zu kleinen Anteil.":
         "**Climate points** = the worse of the points for the share and for the emissions. So exports do not help against too much CO₂, and imports do not help against too small a share.",
     "Daten: ENTSO-E TYNDP 2024 (Wetter, Verbrauch, Preise), Bundesnetzagentur (Kraftwerke), PyPSA technology-data (Kosten).":
@@ -994,7 +996,7 @@ EN = {
     "steuerbar, aber nur ~{0} TWh im Jahr":
         "dispatchable, but only ~{0} TWh per year",
     "Für Interessierte anzeigen":
-        "Show for those interested",
+        "Show details",
     "Springe zu:":
         "Jump to:",
     "Stunden im Jahr, in denen Strom fehlt. Weniger ist besser.":
@@ -1040,7 +1042,7 @@ EN = {
     "CO₂-Ausstoß, höchstens … Mt:":
         "CO₂ emissions, at most … Mt:",
     "Orientierung: 2030 Klimaschutzgesetz (Energiewirtschaft 108 Mt, davon Strom grob 70), 2035 G7-Zusage „Stromsektor weitgehend CO₂-frei“, 2040 Kohleausstieg und Ende der CO₂-Zertifikate im EU-Emissionshandel, 2045 Klimaneutralität (Abfallverbrennung allein ~5 Mt).":
-        "Orientation: 2030 Climate Protection Act (energy sector 108 Mt, of which electricity roughly 70), 2035 G7 pledge “power sector largely CO₂-free”, 2040 coal exit and end of new CO₂ allowances in the EU emissions trading system, 2045 climate neutrality (waste incineration alone ~5 Mt).",
+        "Orientation: 2030 Climate Change Act (energy sector 108 Mt, of which electricity roughly 70), 2035 G7 pledge “power sector largely CO₂-free”, 2040 coal exit and end of new CO₂ allowances in the EU emissions trading system, 2045 climate neutrality (waste incineration alone ~5 Mt).",
     "Alte Großbatterien":
         "Old large batteries",
     "Öl & sonstige":
@@ -1230,7 +1232,7 @@ EN = {
     "Salzkaverne: bewahrt Wasserstoff über Wochen und Monate auf – günstig pro TWh.":
         "Salt cavern: keeps hydrogen for weeks and months – cheap per TWh.",
     "Hohe CO₂-Emissionen, träge (mind. 15 % Leistung). Gesetzlicher Ausstieg.":
-        "High CO₂ emissions, slow (at least 15 % output). Legal phase-out.",
+        "High CO₂ emissions, slow (at least 15 % output). Phase-out set by law.",
     "Bestehende Gaskraftwerke: steuerbar, stoßen CO₂ aus.":
         "Existing gas power plants: dispatchable, emit CO₂.",
     "Biogas, Holz u. a.: steuerbar, Energiemenge begrenzt (~41 TWh/Jahr).":
@@ -1308,7 +1310,7 @@ EN = {
     "Steuerbar":
         "Dispatchable",
     "Liefert Strom, wann man ihn braucht – z. B. Gas, Biomasse, Wasserstoff oder ein voller Speicher. Wind und Sonne sind nicht steuerbar: Sie liefern nur, wenn das Wetter mitspielt.":
-        "Delivers power when it is needed – e.g. gas, biomass, hydrogen or a full storage. Wind and sun are not dispatchable: they only deliver when the weather plays along.",
+        "Delivers power when it is needed – e.g. gas, biomass, hydrogen or full storage. Wind and sun are not dispatchable: they only deliver when the weather plays along.",
     "Alle steuerbaren Kraftwerke zusammen (Gas, Wasserstoff, Kohle, Biomasse, Reserve). Darauf könnt ihr auch zählen, wenn tagelang weder Wind weht noch Sonne scheint. Sie sollte über der Spitzenlast liegen. Speicher und flexible Verbraucher helfen zusätzlich – aber nur für einige Stunden. Wasserstoff-Turbinen zählen nur so weit, wie der Wasserstoff 2 Wochen reicht.":
         "All dispatchable power plants together (gas, hydrogen, coal, biomass, reserve). You can count on them even when the wind does not blow and the sun does not shine for days. It should be above the peak load. Storage and flexible demand also help – but only for a few hours. Hydrogen turbines only count as far as the hydrogen lasts for 2 weeks.",
     "Residuallast":
@@ -1322,7 +1324,7 @@ EN = {
     "Eine Stunde, in der nicht genug Strom da ist. In Wirklichkeit müssten dann Verbraucher abgeschaltet werden.":
         "An hour in which there is not enough power. In reality, consumers would then have to be disconnected.",
     "Nimmt Strom auf, wenn zu viel da ist, und gibt ihn ab, wenn er fehlt. Die Angabe „4 h“ heißt: Der volle Speicher reicht 4 Stunden bei voller Leistung (bei halber Leistung 8 Stunden). Batterien und Pumpspeicher reichen so für Stunden, Wasserstoff für Wochen.":
-        "Takes in power when there is too much and releases it when it is missing. “4 h” means: the full storage lasts 4 hours at full power (8 hours at half power). Batteries and pumped hydro therefore last for hours, hydrogen for weeks.",
+        "Takes in power when there is too much and releases it when it is missing. “4 h” means: full storage lasts 4 hours at full power (8 hours at half power). Batteries and pumped hydro therefore last for hours, hydrogen for weeks.",
     "Wasserstoff & Elektrolyse":
         "Hydrogen & electrolysis",
     "Elektrolyse macht aus Strom Wasserstoff. Der lässt sich in unterirdischen Salzhöhlen (Kavernen) über Wochen und Monate lagern und in umgerüsteten Gasturbinen ohne CO₂ wieder verbrennen. Dabei geht viel verloren: Nur etwa ein Viertel des Stroms kommt zurück. Die Elektrolyse ist teuer, der Speicher pro TWh vergleichsweise billig. Wasserstoff kann auch über Pipelines importiert werden (Wasserstoff-Kernnetz).":
@@ -1332,17 +1334,17 @@ EN = {
     "Über Stromleitungen ins Ausland (Kuppelleitungen) kann Deutschland Strom kaufen (Import) oder verkaufen (Export).":
         "Via power lines to other countries (interconnectors) Germany can buy (import) or sell (export) electricity.",
     "Verbraucher, die mitdenken: Ein E-Auto lädt mittags statt abends, eine Wärmepumpe heizt vor, eine Fabrik pausiert in teuren Stunden. Das senkt die Spitzenlast.":
-        "Consumers that think along: an electric car charges at noon instead of in the evening, a heat pump preheats, a factory pauses in expensive hours. This lowers the peak load.",
+        "Smart consumers: an electric car charges at noon instead of in the evening, a heat pump preheats, a factory pauses in expensive hours. This lowers the peak load.",
     "Was Kraftwerke für jede ausgestoßene Tonne CO₂ zahlen müssen. Macht Kohle und Gas teurer – und steigt bis 2045.":
         "What power plants have to pay for every tonne of CO₂ they emit. Makes coal and gas more expensive – and rises until 2045.",
     "CO₂-Ausstoß (Mt)":
         "CO₂ emissions (Mt)",
     "Wie viel CO₂ die Kraftwerke in Deutschland in einem Jahr ausstoßen, in Millionen Tonnen (Mt). Zum Vergleich: Die ganze Energiewirtschaft darf 2030 laut Klimaschutzgesetz noch 108 Mt ausstoßen.":
-        "How much CO₂ the power plants in Germany emit in one year, in million tonnes (Mt). For comparison: under the Climate Protection Act the whole energy sector may still emit 108 Mt in 2030.",
+        "How much CO₂ the power plants in Germany emit in one year, in million tonnes (Mt). For comparison: under the Climate Change Act the whole energy sector may still emit 108 Mt in 2030.",
     "Klimaneutralität (Netto-Null)":
         "Climate neutrality (net zero)",
     "Ziel des Klimaschutzgesetzes für 2045: Deutschland stößt nicht mehr Treibhausgase aus, als Wälder, Moore und Technik wieder aufnehmen. Für den Stromsektor heißt das: Ausstoß fast null. Gezählt werden Tonnen – Ökostrom-Exporte gleichen nichts aus.":
-        "Target of the Climate Protection Act for 2045: Germany emits no more greenhouse gases than forests, moors and technology absorb again. For the power sector this means: emissions close to zero. Tonnes are counted – green power exports do not offset anything.",
+        "Target of the Climate Change Act for 2045: Germany emits no more greenhouse gases than forests, moors and technology absorb again. For the power sector this means: emissions close to zero. Tonnes are counted – green power exports do not offset anything.",
     "Anteil CO₂-frei":
         "CO₂-free share",
     "Wie viel des Verbrauchs in Deutschland sauber erzeugt wird (Wind, Sonne, Wasser, Biomasse, Wasserstoff). Exportierter Ökostrom zählt mit, Importe nicht. Gesetzliches Ziel 2030: 80 %.":
@@ -1374,9 +1376,9 @@ EN = {
     "Wasserstoff-Turbinen":
         "Hydrogen turbines",
     "Gasturbinen neu":
-        "Gas turbines new",
+        "New gas turbines",
     "Gas Bestand":
-        "Gas existing",
+        "Existing gas",
     "Öl & Reserve":
         "Oil & reserve",
     "Januar":
@@ -1404,7 +1406,7 @@ EN = {
     "Dezember":
         "December",
     "bearbeitet":
-        "editing",
+        "in progress",
     "fertig gemeldet":
         "marked as ready",
     "wird berechnet":
@@ -1461,6 +1463,236 @@ EN = {
         "Recalculate failed teams ({0})",
     "Berechnung fehlgeschlagen: {0}. Ohne Neuberechnung bekommen diese Teams für die Stufe keine Punkte.":
         "Calculation failed: {0}. Without a recalculation these teams get no points for this stage.",
-    "Bitte 1 bis 5 Werte angeben (für 5, 4, 3, 2, 1 Punkte).":
-        "Please enter 1 to 5 values (for 5, 4, 3, 2, 1 points).",
+    "Bitte genau 5 Werte angeben (für 5, 4, 3, 2, 1 Punkte).":
+        "Please enter exactly 5 values (for 5, 4, 3, 2, 1 points).",
+    "Bitte die rot markierten Punkteschwellen korrigieren: Jede braucht genau 5 Werte.":
+        "Please correct the point thresholds marked in red: each needs exactly 5 values.",
+    "Vorlage „{0}“ nicht geladen: Jede Punkteschwelle braucht genau 5 Werte.":
+        "Preset “{0}” not loaded: each point threshold needs exactly 5 values.",
+    "Am meisten Punkte kostet die Versorgung: {0} Stunden mit Lücke, größte {1} GW. ":
+        "Security of supply costs the most points: {0} hours with a supply gap, largest {1} GW. ",
+    "Eure H₂-Turbinen ({0} GW) haben nur für etwa {1} GW genug Wasserstoff – mehr Speicher oder Import, oder weniger umrüsten.":
+        "Your H₂ turbines ({0} GW) only have enough hydrogen for about {1} GW – more storage or imports, or convert less.",
+    "Am meisten Punkte kostet der Klimaschutz – es zählt der Ausstoß: {0} Mt, für 5 Punkte höchstens {1} Mt. Größte Quelle: {2} ({3} Mt). {4}":
+        "Climate protection costs the most points – emissions count: {0} Mt, for 5 points at most {1} Mt. Largest source: {2} ({3} Mt). {4}",
+    "Am meisten Punkte kostet der Klimaschutz – es zählt der Anteil: {0} % CO₂-frei, für 5 Punkte mindestens {1} %. Importe ({2} TWh) und fossiler Strom zählen nicht – mehr eigener Ökostrom hilft, Exporte zählen mit.":
+        "Climate protection costs the most points – the share counts: {0} % CO₂-free, for 5 points at least {1} %. Imports ({2} TWh) and fossil power do not count – more domestic green power helps, exports count.",
+    "Am meisten Punkte kostet die Bezahlbarkeit: {0} €/MWh, für 5 Punkte höchstens {1} €. Größter Block: {2}. {3}":
+        "Affordability costs the most points: {0} €/MWh, for 5 points at most {1} €. Largest block: {2}. {3}",
+    "Gerät für Team „{0}“ verbinden":
+        "Connect a device to team “{0}”",
+    "Mit dem anderen Gerät den QR-Code scannen oder diesen Link öffnen:":
+        "Scan the QR code with the other device or open this link:",
+    "Wer diesen Link oder Code hat, spielt für das Team mit. Nur dem Team zeigen – nicht am Beamer.":
+        "Whoever has this link or code plays for the team. Show it to the team only – not on the projector.",
+    "Alle Geräte eines Teams sehen und ändern denselben Plan. Wer diesen Link oder Code hat, spielt für euer Team mit – nur im Team weitergeben.":
+        "All devices of a team see and change the same plan. Whoever has this link or code plays for your team – only share it within the team.",
+    "Schließen":
+        "Close",
+    "Weiteres Gerät verbinden":
+        "Connect another device",
+    "Ihr habt euren Plan seit diesem Test geändert – das Ergebnis gilt für den Plan von {0} Uhr. Zum Prüfen erneut simulieren.":
+        "You have changed your plan since this test – the result applies to your plan from {0}. Simulate again to check.",
+    "Ein anderes Gerät eures Teams hat etwas geändert.":
+        "Another device of your team changed something.",
+    "Dieser Team-Link gilt nicht (mehr) – vielleicht wurde das Team entfernt. Bitte um einen neuen Link.":
+        "This team link is not valid (any more) – maybe the team was removed. Please ask for a new link.",
+    "Bauphase wirklich beenden?":
+        "Really end the build phase?",
+    "{0} von {1} Teams haben noch nicht „Fertig“ gemeldet: {2}":
+        "{0} of {1} teams have not marked themselves as ready yet: {2}",
+    "Ihre Pläne werden so berechnet, wie sie gerade sind. Das lässt sich nicht rückgängig machen.":
+        "Their plans will be calculated as they are now. This cannot be undone.",
+    "Trotzdem beenden":
+        "End anyway",
+    "Gerät für dieses Team verbinden":
+        "Connect a device to this team",
+    "Max. Teams:":
+        "Max. teams:",
+    "Gilt sofort. Weniger als angemeldet entfernt niemanden – es kommen nur keine neuen Teams dazu.":
+        "Applies immediately. A limit below the number of teams removes nobody – only new teams cannot join.",
+    "{0} beendete Spiele endgültig löschen? Spielstände, Ergebnisse und Teamnamen werden entfernt.":
+        "Permanently delete {0} finished games? Game states, results and team names will be removed.",
+    "{0} beendete Spiele gelöscht.":
+        "{0} finished games deleted.",
+    "Löschen":
+        "Delete",
+    "Beendete Spiele löschen ({0})":
+        "Delete finished games ({0})",
+    "Spielstände ohne Änderung seit {0} Tagen werden beim Start automatisch gelöscht.":
+        "Game states unchanged for {0} days are deleted automatically when the server starts.",
+    "Oder auf dem anderen Gerät {0} öffnen, die PIN {1} eingeben und dann diesen Team-Code:":
+        "Or open {0} on the other device, enter the PIN {1} and then this team code:",
+    "Geräte":
+        "Devices",
+    "Schon in einem Team? Mit dem Team-Code dazukommen:":
+        "Already in a team? Join it with the team code:",
+    "Den Code zeigt jedes Gerät des Teams über das Geräte-Symbol – oder die Spielleitung.":
+        "Every device of the team shows the code via the devices icon – or ask the game master.",
+    "Team-Code":
+        "Team code",
+    "Kein Team mit diesem Code in diesem Spiel.":
+        "No team with this code in this game.",
+    "Mit Team-Code beitreten":
+        "Join with team code",
+    # projector view, reset link/code, system check, presets, debrief
+    ' | freier Arbeitsspeicher: {0} von {1} GB':
+        ' | free memory: {0} of {1} GB',
+    'Ab Woche {0}: ':
+        'From week {0}: ',
+    'Alle Geräte des Teams werden abgemeldet und kommen nur mit dem neuen Code wieder hinein. Der alte Link und Code gelten nicht mehr. Der Plan des Teams bleibt erhalten.':
+        "All of the team's devices are signed out and can only get back in with the new code. The old link and code stop working. The team's plan is kept.",
+    'Auswertung: Wege der Teams':
+        'Debrief: how the teams got there',
+    'Beamer':
+        'Projector',
+    'Beamer-Ansicht':
+        'Projector view',
+    'CO₂-Ausstoß':
+        'CO₂ emissions',
+    'CO₂-freier Strom':
+        'CO₂-free electricity',
+    'Das ist lang. Weniger Teams, oder – wenn genug Arbeitsspeicher frei ist (etwa 1,3 GB pro Prozess) – beim Start mehr Rechenprozesse wählen: -Workers N (Windows) bzw. --workers N.':
+        'That is long. Use fewer teams or – if there is enough free memory (about 1.3 GB per process) – start with more solver processes: -Workers N (Windows) or --workers N.',
+    'Die Beamer-Ansicht öffnet sich über die Spielleitung (Knopf „Beamer-Ansicht“).':
+        'Open the projector view from the game master page (button “Projector view”).',
+    'Dieses Gerät ist nicht mehr in seinem Team angemeldet (Team entfernt oder neuer Team-Code).':
+        'This device is no longer signed in to its team (team removed or new team code).',
+    'Einfluss-Karten (Stufe)':
+        'Influence cards (stage)',
+    'Endstand':
+        'Final standings',
+    'Ereignisse zeigen':
+        'Show events',
+    'Ergebnisse Stufe {0}':
+        'Results stage {0}',
+    'Gegenreaktion bei {0}: ':
+        'Backlash for {0}: ',
+    'Gegenreaktionen':
+        'Backlash',
+    'Geschätzte Rechenzeit pro Stufe: ':
+        'Estimated calculation time per stage: ',
+    'Gestrichelt: der Wert für 5 Punkte in jeder Stufe.':
+        'Dashed: the value needed for 5 points in each stage.',
+    'Halb so schlimm dank Klimaresilienz: ':
+        'Only half as bad thanks to climate resilience: ',
+    'Keine Ergebnisse.':
+        'No results.',
+    'Klimaschutz: Beide Bedingungen zählen, der schlechtere Wert entscheidet.':
+        'Climate: both conditions count, the worse one decides.',
+    'Kohle bis':
+        'Coal until',
+    'Misst auf diesem Rechner, wie lange die Berechnung einer Stufe dauert.':
+        'Measures how long calculating a stage takes on this computer.',
+    'Neu erzeugen':
+        'Create new',
+    'Neu gebaut (GW)':
+        'Newly built (GW)',
+    'Neuen Link und Code erzeugen':
+        'Create new link and code',
+    'Neuen Link und Code für „{0}“ erzeugen?':
+        'Create a new link and code for “{0}”?',
+    'Neuer Link und Code für „{0}“ – alle Geräte des Teams wurden abgemeldet.':
+        "New link and code for “{0}” – all of the team's devices were signed out.",
+    'Noch keine Teams.':
+        'No teams yet.',
+    'Nächste Stufe {0} ({1}): Ziele':
+        'Next stage {0} ({1}): targets',
+    'PIN {0}':
+        'PIN {0}',
+    'Rechenprozesse: {0} | Prozessorkerne: {1}':
+        'Solver processes: {0} | CPU cores: {1}',
+    'Stromlücke':
+        'Supply gap',
+    'Stufe {0} ({1}): Was ist passiert?':
+        'Stage {0} ({1}): what happened?',
+    'Systemcheck':
+        'System check',
+    'Systemcheck fehlgeschlagen: {0}':
+        'System check failed: {0}',
+    'Testrechnung (Stufe 4, extremer Winter): {0} gleichzeitig in {1} s.':
+        'Test calculation (stage 4, extreme winter): {0} at once in {1} s.',
+    'Testrechnung läuft … (ca. 10–30 Sekunden)':
+        'Test calculation running … (about 10–30 seconds)',
+    'Wichtige Entscheidungen':
+        'Key decisions',
+    'Ziel (5 Punkte)':
+        'Target (5 points)',
+    'Ziele in Stufe {0} ({1})':
+        'Targets in stage {0} ({1})',
+    'Zu den Ergebnissen':
+        'To the results',
+    'Zum Gespräch':
+        'For discussion',
+    'auf H₂ umgerüstet {0}':
+        'converted to H₂ {0}',
+    'für 5 Punkte – 3 Punkte: {0}':
+        'for 5 points – 3 points: {0}',
+    'kein Kohlestrom':
+        'no coal power',
+    '{0} Teams ≈ {1} s':
+        '{0} teams ≈ {1} s',
+    '{0} von {1} Teams berechnet':
+        '{0} of {1} teams calculated',
+    '{0} von {1} Teams fertig':
+        '{0} of {1} teams ready',
+    'Öffnet in einem neuen Tab, was alle sehen dürfen (ohne Team-Links und Steuerung) – dieses Fenster auf den Beamer ziehen.':
+        'Opens what everyone may see in a new tab (no team links, no controls) – drag that window to the projector.',
+    'Stunden mit Stromlücke':
+        'Hours with supply gap',
+    'Eure Strategie in einem Satz?':
+        'Your strategy in one sentence?',
+    'Was hat euch überrascht?':
+        'What surprised you?',
+    'Was würdet ihr beim nächsten Mal anders machen?':
+        'What would you do differently next time?',
+    'Für alle: Welches Ziel war am schwersten – Versorgung, Klimaschutz oder Kosten? Warum?':
+        'For everyone: which goal was hardest – supply, climate or cost? Why?',
+    'Was fehlt dem Spiel gegenüber der Wirklichkeit (Netze, Wärme, Verkehr, Politik …)?':
+        'What does the game leave out compared with reality (grids, heating, transport, politics …)?',
+    'Workshop 90 Min. (1. Runde)':
+        'Workshop 90 min (round 1)',
+    '2. Runde / erfahrene Gruppen':
+        'Round 2 / experienced groups',
+    # projector: week replay
+    'Abspielen / Pause':
+        'Play / pause',
+    'Alle Teams versorgt':
+        'All teams supplied',
+    'Die Beamer-Ansicht spielt die Woche ab (Tab „Beamer-Ansicht“ muss offen sein).':
+        'The projector view plays the week (the “Projector view” tab must be open).',
+    'Stunden ohne genug Strom in dieser Woche: ':
+        'Hours without enough power this week: ',
+    'Für diese Stufe gibt es keine Stundenwerte zum Abspielen.':
+        'There are no hourly results to play for this stage.',
+    'Schwarz: Versorgungslücke. Rote Linie: die aktuelle Stunde.':
+        'Black: supply gap. Red line: the current hour.',
+    'Nach jeder Stufe die Woche mit der Katastrophe (oder die schwierigste Woche) auf dem Beamer abspielen können.':
+        'After each stage, be able to play the disaster week (or the hardest week) on the projector.',
+    'Nach jeder Stufe kann die Spielleitung die Woche mit der Katastrophe (oder die schwierigste Woche) auf dem Beamer abspielen. Aus: kein Knopf, keine Wiedergabe.':
+        'After each stage the game master can play the disaster week (or the hardest week) on the projector. Off: no button, no replay.',
+    'Stufe {0} ({1}), Woche {2}: {3}':
+        'Stage {0} ({1}), week {2}: {3}',
+    'Stunden ohne genug Strom bisher: ':
+        'Hours without enough power so far: ',
+    'Tag {0}':
+        'Day {0}',
+    'Teams (höchstens {0})':
+        'Teams (at most {0})',
+    'Von vorn':
+        'From the start',
+    'Woche abspielen':
+        'Play the week',
+    'Woche abspielen (Beamer)':
+        'Play the week (projector)',
+    'Woche auf dem Beamer abspielen':
+        'Play the week on the projector',
+    'Woche vorbei.':
+        'Week over.',
+    'die Woche mit dem wenigsten Wind und Sonne':
+        'the week with the least wind and sun',
+    'die Woche mit den größten Versorgungslücken':
+        'the week with the largest supply gaps',
+    '{0} GW fehlen':
+        '{0} GW short',
 }

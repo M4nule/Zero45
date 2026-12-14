@@ -98,7 +98,9 @@ def points_bar(rows: list[dict]) -> go.Figure:
                              text=[r[key] for r in rows], textposition="inside"))
     fig.update_layout(**_layout(height=max(260, 52 * len(rows) + 120), hovermode="closest"),
                       barmode="stack", xaxis_title=tr("Punkte"))
-    fig.update_layout(yaxis=dict(autorange="reversed", tickfont=dict(size=15)))
+    # bars grow left to right (supply, climate, costs): legend in the same order. Plotly lists the traces of stacked
+    # bars in reverse by default, which only fits vertical stacks.
+    fig.update_layout(yaxis=dict(autorange="reversed", tickfont=dict(size=15)), legend=dict(traceorder="normal"))
     return fig
 
 
@@ -161,4 +163,37 @@ def score_chart(history: list[dict], stages: int) -> go.Figure:
         fig.add_trace(go.Bar(x=labels, y=vals, name=label, marker_color=color, text=vals, textposition="inside"))
     fig.update_layout(**_layout(height=300, hovermode="closest"), barmode="stack")
     fig.update_layout(yaxis=dict(title=tr("Punkte"), range=[0, 15], dtick=5, gridcolor="#eef0f3"))
+    return fig
+
+
+PATH_METRICS = {   # debrief: metric -> (title, unit, value from a history entry, 5-point target per stage or None)
+    "co2": ("CO₂-Ausstoß", "Mt", lambda h: h["summary"]["co2_mt"],
+            lambda cfg, s: cfg["co2_mt_thresholds"][s][0] if cfg.get("co2_mt_thresholds") else None),
+    "cost": ("Kosten", "€/MWh", lambda h: h["cost"]["eur_per_mwh"], lambda cfg, s: cfg["cost_thresholds"][s][0]),
+    "lole": ("Stunden mit Stromlücke", "h", lambda h: h["summary"]["lole_hours"], lambda cfg, s: cfg["lole_thresholds"][0]),
+}
+PATH_COLORS = ["#1d4ed8", "#dc2626", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777", "#4b5563", "#65a30d",
+               "#b45309", "#0f766e", "#9333ea"]
+
+
+def path_chart(teams: list[tuple[str, list]], metric: str, cfg: dict) -> go.Figure:
+    """Debrief: one line per team over the stages for one metric, with the 5-point target as a dashed line."""
+    from ptz.game import core
+    title, unit, value, target = PATH_METRICS[metric]
+    years = core.stage_years()[:cfg["stages"]]
+    x = [str(y) for y in years]   # short labels: three of these charts stand side by side
+    fig = go.Figure()
+    goal = [target(cfg, i) for i in range(cfg["stages"])]
+    if any(g is not None for g in goal):
+        fig.add_trace(go.Scatter(x=x, y=goal, name=tr("Ziel (5 Punkte)"), mode="lines",
+                                 line=dict(color="#111827", dash="dash", width=2), hoverinfo="skip"))
+    for i, (name, hist) in enumerate(teams):
+        vals = [None] * cfg["stages"]
+        for h in hist:
+            vals[h["stage"]] = round(value(h), 1)
+        fig.add_trace(go.Scatter(x=x, y=vals, name=_txt(name), mode="lines+markers",
+                                 line=dict(color=PATH_COLORS[i % len(PATH_COLORS)], width=3), marker=dict(size=9),
+                                 hovertemplate=_txt(name) + ": %{y} " + unit + "<extra></extra>"))
+    fig.update_layout(**_layout(height=360, hovermode="closest", title=dict(text=tr(title) + f" ({unit})", x=0.01)),
+                      yaxis_rangemode="tozero")
     return fig

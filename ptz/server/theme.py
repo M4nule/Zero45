@@ -3,9 +3,18 @@
 """Shared look & feel: number formatting, technology colours/icons/texts, CSS."""
 from __future__ import annotations
 
+import qrcode
+import qrcode.image.svg
+
 from ptz.i18n import TDict, num, tr
 
 SEP = " | "
+
+
+def qr_svg(url: str) -> str:
+    """QR code of a link as inline SVG (join page, team links)."""
+    img = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=12)
+    return img.to_string(encoding="unicode")
 
 # --------------------------------------------------------------------------- formatting
 def de(x: float, d: int = 1) -> str:

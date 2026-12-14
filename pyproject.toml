@@ -47,6 +47,10 @@ constraint-dependencies = ["netcdf4<1.7.5"]
 override-dependencies = [
     "pyarrow; sys_platform != 'win32' or platform_machine != 'ARM64'",
     "pyogrio>=0.8; sys_platform != 'win32' or platform_machine != 'ARM64'",
+    # orjson (optional fast JSON of NiceGUI) has unpatched security bugs (CVE-2026-111182, CVE-2026-111186,
+    # CVE-2026-120505/-120506, CVE-2026-111189; December 2026): never install it. NiceGUI then uses Python's own json
+    # module (no noticeable difference for this game). Remove this line once a fixed orjson is released.
+    "orjson; sys_platform == 'never'",
 ]
 # Fail when locking if a package has no pre-built wheel for one of these platforms (Python from .python-version)
 required-environments = [

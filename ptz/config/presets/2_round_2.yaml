@@ -1,0 +1,6 @@
+# Built-in preset: second round / experienced groups (about 30 minutes, as a new game). Same rules and targets as
+# round 1 so the results can be compared; only the build phases are shorter (8 / 5 / 5 / 5 minutes).
+# Possible challenge: at most 8 Mt CO2 in 2045 without supply gaps. Everything not listed here comes from
+# game_default.yaml.
+timer_minutes: [8, 5, 5, 5]
+max_teams: 12

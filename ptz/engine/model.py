@@ -522,7 +522,7 @@ def _results(n: pypsa.Network, cap: dict, year: int, demand: np.ndarray, pr: dic
         "opex_detail_bn": {k: round(v, 3) for k, v in opex.items()},
         "generation_twh": gen_twh,
         "curtailment_twh": round(twh(disp["curtailment"]), 2),
-        "electrolyser_twh": round(-twh(disp["electrolyser"]), 2),   # dispatch column is negative (consumption)
+        "electrolyser_twh": max(0.0, round(-twh(disp["electrolyser"]), 2)),   # dispatch column is negative (consumption)
         "h2_import_twh": round(h2_imp_twh, 2),                      # MWh_H2 bought through the pipeline
         "battery_charge_twh": round(-twh(disp["battery_charge"]), 2),
         "phs_charge_twh": round(-twh(disp["phs_charge"]), 2),

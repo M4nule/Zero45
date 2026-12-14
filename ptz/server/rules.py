@@ -57,8 +57,9 @@ def _stage_notes(cfg: dict) -> list[str]:
     ]
 
 
-def stage_banner(cfg: dict, s: int):
-    """Projector banner at the start of a stage: what is new, in big letters."""
+def stage_banner(cfg: dict, s: int, goals: bool = True):
+    """Projector banner at the start of a stage: what is new, in big letters (goals=False: without the targets, for
+    pages that show them with stage_goals)."""
     a = assumptions()
     ys = core.stage_years()
     y = ys[s]
@@ -69,9 +70,10 @@ def stage_banner(cfg: dict, s: int):
              (tr("Spitzenlast"), f"{de(peak_demand_mw(y) / 1e3, 0)} GW"),
              (tr("Kohle höchstens"), gw(coal, 0)),
              (tr("CO₂-Preis"), f"{de(a['prices']['co2'][y], 0)} €/t")]
-    if cfg.get("co2_mt_thresholds"):
+    if goals and cfg.get("co2_mt_thresholds"):
         items.append((tr("CO₂-Ziel (5 Punkte)"), f"≤ {de(cfg['co2_mt_thresholds'][s][0], 0)} Mt"))
-    items.append((tr("CO₂-frei (5 Punkte)"), f"≥ {de(cfg['clean_thresholds'][s][0], 0)} %"))
+    if goals:
+        items.append((tr("CO₂-frei (5 Punkte)"), f"≥ {de(cfg['clean_thresholds'][s][0], 0)} %"))
     note = _stage_notes(cfg)[s] if s < len(_stage_notes(cfg)) else ""
     with ui.card().classes("w-full ptz-card").style("background:#fffbeb;border-left:8px solid #d97706"):
         ui.label(tr("Stufe {0} ({1}): Das ist neu", s + 1, STAGE_LABELS[s])).classes("text-2xl font-extrabold")
@@ -79,6 +81,32 @@ def stage_banner(cfg: dict, s: int):
             f'<div><span style="color:#6b7280">{k}</span> <b>{v}</b></div>' for k, v in items) + "</div>")
         if note:
             ui.label("⚠️ " + note).classes("text-xl").style("color:#92400e")
+
+
+def stage_goals(cfg: dict, s: int, title: str | None = None):
+    """The targets of a stage as big tiles (projector): what is needed for 5 points, and for 3 points."""
+    def n(v):
+        return de(v, 1 if v % 1 else 0)
+    mt = cfg.get("co2_mt_thresholds")
+    tiles = [("reliability", tr("Stromlücke"), f"≤ {n(cfg['lole_thresholds'][0])} h", f"≤ {n(cfg['lole_thresholds'][2])} h"),
+             ("clean", tr("CO₂-freier Strom"), f"≥ {n(cfg['clean_thresholds'][s][0])} %",
+              f"≥ {n(cfg['clean_thresholds'][s][2])} %")]
+    if mt:
+        tiles.append(("clean", tr("CO₂-Ausstoß"), f"≤ {n(mt[s][0])} Mt", f"≤ {n(mt[s][2])} Mt"))
+    tiles.append(("cost", tr("Kosten"), f"≤ {n(cfg['cost_thresholds'][s][0])} €/MWh",
+                  f"≤ {n(cfg['cost_thresholds'][s][2])} €/MWh"))
+    with ui.card().classes("w-full ptz-card"):
+        ui.label(title or tr("Ziele in Stufe {0} ({1})", s + 1, STAGE_LABELS[s])).classes("text-2xl font-extrabold")
+        with ui.row().classes("w-full gap-3 flex-wrap"):
+            for cat, label, five, three in tiles:
+                color = CAT[cat][2]
+                ui.html(f'<div style="border:3px solid {color};border-radius:14px;padding:10px 18px;min-width:210px">'
+                        f'<div style="color:{color};font-weight:700;font-size:1.15rem">{label}</div>'
+                        f'<div style="font-size:2.1rem;font-weight:800;line-height:1.15">{five}</div>'
+                        f'<div style="color:#6b7280;font-size:1rem">{tr("für 5 Punkte – 3 Punkte: {0}", three)}</div>'
+                        '</div>')
+        if mt:
+            ui.label(tr("Klimaschutz: Beide Bedingungen zählen, der schlechtere Wert entscheidet.")).classes("ptz-muted")
 
 
 def stage_timeline(cfg: dict, current: int | None = None, team: dict | None = None, notes: bool = False):

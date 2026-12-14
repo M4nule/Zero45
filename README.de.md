@@ -108,6 +108,10 @@ Spiel spielen; Zahlen und Wertung sind identisch. Die Spielleitung (Host-Seite) 
 1. Die Spielleitungs-Seite `/host` öffnet sich auf dem Beamer-Rechner; die **Spielleitung** meldet sich an und stellt im
    **Einstellungsfenster** Timer, Simulationen pro Stufe, Budget, Zufall usw. ein
    (als Vorlage speicherbar) → „Spiel erstellen“.
+   Zwei fertige Vorlagen sind dabei: **Workshop 90 Min. (1. Runde)** (Bauphasen 20 / 9 / 6 / 6 Minuten, höchstens
+   12 Teams) und **2. Runde / erfahrene Gruppen** (8 / 5 / 5 / 5 Minuten, gleiche Regeln und Ziele, als neues Spiel).
+   **Systemcheck** (auf dieser Seite und während des Spiels) rechnet in jedem Rechenprozess gleichzeitig eine
+   anspruchsvolle Stufe 4 und schätzt, wie lange eine Stufe für die aktuelle und die höchste Zahl an Teams dauert.
 2. Die Lobby zeigt **QR-Code und PIN**. Teams scannen mit dem Handy oder öffnen `/join`, geben
    die PIN und einen Teamnamen ein.
 3. **Stufe starten** → Bauphase mit Timer. Teams setzen Bau-Token, entscheiden über bestehende
@@ -119,7 +123,24 @@ Spiel spielen; Zahlen und Wertung sind identisch. Die Spielleitung (Host-Seite) 
    Wochen lang versorgen (Dauer der kalten Dunkelflaute im Spiel). Der Simulator zeigt beim zweiten Test,
    was sich gegenüber dem letzten Test geändert hat. Bei 2 Minuten Restzeit erscheint ein Hinweis, der Timer blinkt.
    Auf dem Beamer zeigt die Spielleitung zu Beginn jeder Stufe groß, was neu ist (Verbrauch, Kohle, Ziele).
-4. Die Spielleitung beendet die Bauphase (nichts passiert automatisch). Dann werden für **alle
+   **Beamer-Ansicht:** Der Knopf „Beamer-Ansicht“ auf der Spielleitungs-Seite öffnet einen zweiten Tab für den Beamer
+   (auf den Beamer-Bildschirm ziehen; die Spielleitung arbeitet im ersten Tab weiter). Er folgt dem Spiel von selbst und
+   zeigt nur, was alle sehen dürfen – keine Team-Links oder -Codes, keine Steuerung, keine Adressen: in der Lobby
+   QR-Code, PIN und Teamnamen; in der Bauphase den großen Timer, wie viele Teams fertig sind, was neu ist und die Ziele
+   der Stufe als Kacheln (5 Punkte, dazu was für 3 Punkte nötig ist); nach der Berechnung ein **Pop-up mit den
+   Zufallsereignissen** (Wetterjahr, Nachfrage, Katastrophe ab welcher Woche, welche Teams eine Gegenreaktion hatten
+   oder durch Klimaresilienz geschützt waren), danach Rangliste, Ziele der nächsten Stufe und Diagramme; am Ende
+   Siegertreppchen und Auswertung.
+   **Woche abspielen (optional):** Mit dem Schalter „Woche abspielen“ (Spieleinstellungen oder während des Spiels auf
+   der Spielleitungs-Seite) kann die Spielleitung nach jeder Stufe eine Woche der letzten Stufe auf dem Beamer abspielen –
+   Knopf „Woche auf dem Beamer abspielen“ auf der Spielleitungs-Seite (oder „Woche abspielen“ in der Beamer-Ansicht).
+   Gezeigt wird die Woche mit der Katastrophe (darin die mit den größten Versorgungslücken), sonst die Woche mit den
+   größten Lücken des Jahres oder die mit dem wenigsten Wind und Sonne. Bis zu vier Teams nebeneinander (erster und
+   letzter Platz und die Teams mit Stromlücken; andere lassen sich auswählen); eine rote Linie läuft in etwa 35 Sekunden
+   durch die Woche (2× und 4× schneller), ein Ticker zeigt, welchen Teams in dieser Stunde Strom fehlt. Ausgeschaltet
+   (Standard): keine Knöpfe, es ändert sich nichts.
+4. Die Spielleitung beendet die Bauphase (nichts passiert automatisch; haben noch nicht alle Teams „Fertig“ gemeldet,
+   fragt das Spiel vorher nach). Dann werden für **alle
    Teams dieselben** Zufallsereignisse gezogen (Wetterjahr, Nachfrage, Katastrophe) und jedes
    Portfolio simuliert.
    Schlägt die Berechnung für ein Team fehl (z. B. zu wenig Arbeitsspeicher), zeigt die Spielleitungs-Seite
@@ -129,9 +150,24 @@ Spiel spielen; Zahlen und Wertung sind identisch. Die Spielleitung (Host-Seite) 
    Team sieht seine Details mit Diagramm und Sprungmarken (Dunkelflaute, Versorgungslücke …) und einen
    💡 Tipp: was am meisten Punkte gekostet hat (z. B. größte CO₂-Quelle) und was sich in der nächsten Stufe ändert.
 6. Nächste Stufe – insgesamt 4 Stufen: JETZT–2030, 2031–2035, 2036–2040, 2041–2045.
+7. **Auswertung** (Spielende, Beamer-Ansicht und Spielleitungs-Seite): je Team eine Linie über die Stufen für CO₂,
+   Kosten und Stunden mit Stromlücke (gestrichelt: der Wert für 5 Punkte), eine Tabelle der wichtigsten Entscheidungen
+   (was jedes Team gebaut hat, Einfluss-Karten und wann, bis wann es Kohle behielt, Gegenreaktionen) und Fragen fürs
+   Gespräch.
 
 Wenn ein Handy die Seite neu lädt, kommt das Team automatisch zurück. Spielstände werden laufend
 im Ordner `games/` gespeichert und nach einem Neustart fortgesetzt.
+
+**Mehrere Geräte pro Team:** Der Knopf mit dem Geräte-Symbol oben auf der Team-Seite (am Handy ganz unten) zeigt einen
+QR-Code, einen Link und einen kurzen Team-Code (z. B. `K7M-4RP`, auf der Beitritts-Seite nach der PIN einzugeben), mit
+dem weitere Geräte demselben Team beitreten – z. B. eines fürs Bauen, eines für den Simulator. Alle Geräte sehen und
+ändern denselben Plan; Änderungen erscheinen auf den anderen Geräten nach etwa einer Sekunde. Fällt ein Handy aus, zeigt
+die Spielleitung den Link für das Team über das Geräte-Symbol in der Teamliste (nicht am Beamer zeigen: wer den Link
+oder Code hat, spielt für das Team mit). Das geht auch, wenn der Beitritt geschlossen ist. Ist ein Link oder Code in falsche Hände geraten, meldet **Neuen Link
+und Code erzeugen** im selben Fenster alle Geräte des Teams ab; sie kommen nur mit dem neuen Code wieder hinein (der Plan
+des Teams bleibt erhalten). Die Teamliste zeigt, wie
+viele Geräte jedes Team gerade offen hat (Mauszeiger darüber: ihre Adressen) – mehr Geräte als Teammitglieder können
+heißen, dass ein Link weitergegeben wurde. Die Höchstzahl der Teams lässt sich während des Spiels ändern.
 
 ### Punkte (je Stufe 0–5 pro Kategorie, max. 60)
 - **Versorgungssicherheit:** Stunden mit Versorgungslücke (5 Punkte bei ≤ 3 h/Jahr – üblicher
@@ -309,7 +345,8 @@ PINs werden gebremst (10 pro Minute und Gerät).
 
 **4. Nach dem Spiel:** Strg+C im Spielfenster – die Firewall-Regel verschwindet damit. Hotspot ausschalten. Der Ordner
 `games/` behält die Spielstände mit den Teamnamen (für die Rangliste nach einem Neustart): nach dem Workshop sichern
-oder löschen.
+oder löschen – auf der Seite „Neues Spiel“ der Spielleitung mit **Beendete Spiele löschen**. Spielstände ohne Änderung
+seit 30 Tagen löscht das Spiel beim Start automatisch (andere Frist: Umgebungsvariable `PTZ_KEEP_DAYS`, `0` = nie).
 
 **Einmal empfohlen unter Windows, wenn Unbekannte im Netz sind** (PowerShell als Administrator; darf dauerhaft so
 bleiben): die alten Namensabfragen LLMNR und NetBIOS abschalten. Über sie können andere Geräte im Netz den

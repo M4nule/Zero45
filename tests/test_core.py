@@ -403,3 +403,201 @@ def test_extra_simulations_only_for_one_stage():
     g["stage"] = 1
     core.start_stage(g)
     assert g["teams"][tid]["sims_extra"] == 0 and g["teams"][tid]["sims_used"] == 0
+
+
+def test_team_names_stay_unique_and_short():
+    g = core.new_game(copy.deepcopy(core.default_config()))
+    for n in ["Alpha (3)", "Alpha", "Alpha", "alpha", "X" * 30, "X" * 30]:
+        core.add_team(g, n)
+    names = [t["name"] for t in g["teams"].values()]
+    assert len({n.lower() for n in names}) == len(names), names
+    assert all(len(n) <= 30 for n in names), names
+    a = next(t for t, v in g["teams"].items() if v["name"] == "Alpha")
+    core.remove_team(g, a)                                 # count drops: the next suffix must still be free
+    core.add_team(g, "Alpha (3)")
+    names = [t["name"] for t in g["teams"].values()]
+    assert len({n.lower() for n in names}) == len(names), names
+
+
+def test_thresholds_need_exactly_five_values():
+    cfg = copy.deepcopy(core.default_config())
+    assert core.thresholds_ok(cfg)
+    for key, bad in (("lole_thresholds", [3, 10]), ("cost_thresholds", [[10, 20]] + cfg["cost_thresholds"][1:]),
+                     ("clean_thresholds", cfg["clean_thresholds"][:2]),
+                     ("lole_thresholds", [3, 10, 25, 50, float("nan")]), ("lole_thresholds", [3, 10, 25, 50, float("inf")])):
+        assert not core.thresholds_ok({**cfg, key: bad}), key
+    from ptz.server import host
+    assert host._parse_list("3, 10, 25, 50, 100")[0] == [3, 10, 25, 50, 100]
+    for text in ("3, 10", "3, 10, 25, 50, nan", "inf, 1, 2, 3, 4", "a, b, c, d, e", "1, 2, 3, 4, 5, 6"):
+        assert host._parse_list(text)[0] is None, text
+
+
+def test_simulator_snapshot_keeps_the_plan_of_the_click(game):
+    g, tid = game
+    snap = core.team_snapshot(g, tid)
+    core.set_borrow(g, tid, 4)
+    for _ in range(5):
+        core.change_build(g, tid, "offwind", 1)            # the team keeps building while the solver runs
+    assert core.evaluate(snap, tid, FAKE_SUMMARY)["cost"]["capex_bn"] == 0
+    assert core.evaluate(g, tid, FAKE_SUMMARY)["cost"]["capex_bn"] > 0
+    assert snap["teams"][tid]["draft"]["build"]["offwind"] == 0 and len(snap["teams"]) == 1
+
+
+def test_random_actions_keep_the_rules():
+    """Fuzzing: many random (also nonsensical) actions in whole games never break token, influence or capacity
+    rules (stage results come from a fixed summary, no solver)."""
+    import math
+    import random
+    for seed in range(8):
+        rnd = random.Random(seed)
+        cfg = copy.deepcopy(core.default_config())
+        cfg["seed"] = seed
+        g = core.new_game(cfg)
+        tids = [core.add_team(g, f"T{i}")[0] for i in range(3)]
+        core.start_stage(g)
+        for s in range(cfg["stages"]):
+            for _ in range(200):
+                tid = rnd.choice(tids)
+                act = rnd.randrange(6)
+                if act == 0:
+                    core.change_build(g, tid, rnd.choice(core.NEW_TECHS), rnd.choice([1, 1, 2, -1, -3]))
+                elif act == 1:
+                    core.set_keep(g, tid, rnd.choice(core.EXISTING), rnd.choice([0, 1e3, 5e3, 1e9, -5, math.nan, math.inf]))
+                elif act == 2:
+                    core.set_convert(g, tid, rnd.choice([0, 1e3, 1e9, -1]))
+                elif act == 3:
+                    core.set_borrow(g, tid, rnd.randint(-2, 8))
+                elif act == 4:
+                    core.buy_influence(g, tid, rnd.choice([1, -1]))
+                else:
+                    core.set_influence(g, tid, rnd.choice(list(core.INFLUENCE)), rnd.random() < 0.6)
+                t, d = g["teams"][tid], g["teams"][tid]["draft"]
+                assert core.tokens_left(g, tid) >= 0
+                assert t["influence_tokens"] - len(d["influence_new"]) >= 0
+                assert all(v >= 0 for v in d["build"].values())
+                assert all(0 <= d["keep"][k] <= t["cap"][k] + 1e-6 for k in core.EXISTING)
+                assert 0 <= core.effective_convert(g, tid) <= core.max_convert(g, tid) + 1e-6
+                assert 0 <= d["borrow"] <= cfg["max_borrow_tokens"]
+                assert all(math.isfinite(v) and v >= -1e-6 for v in core.portfolio(g, tid).values())
+            core.close_stage(g)
+            for tid in tids:
+                core.apply_stage_result(g, tid, {**FAKE_SUMMARY, "year": core.stage_years()[s]})
+                assert all(v >= -1e-6 for v in g["teams"][tid]["cap"].values())
+            core.finish_resolution(g)
+            core.next_stage(g)
+        assert g["phase"] == "finished"
+
+
+def test_influence_on_off_is_explicit(game):
+    """Two devices of a team pressing "Einsetzen" at the same time: chosen once, not switched back off."""
+    g, tid = game
+    assert core.set_influence(g, tid, "social", True) is None
+    assert core.set_influence(g, tid, "social", True) is None
+    assert g["teams"][tid]["draft"]["influence_new"] == ["social"]
+    assert core.set_influence(g, tid, "social", False) is None
+    assert core.set_influence(g, tid, "social", False) is None
+    assert g["teams"][tid]["draft"]["influence_new"] == []
+    assert core.set_influence(g, tid, "no_such_card", True) is None and g["teams"][tid]["draft"]["influence_new"] == []
+    core.toggle_influence(g, tid, "flex")
+    assert g["teams"][tid]["draft"]["influence_new"] == ["flex"]
+
+
+def test_team_link_code(game):
+    g, tid = game
+    secret = g["teams"][tid]["secret"]
+    assert core.team_code_ok(g, tid, secret)
+    for tid_, code in ((tid, secret[:-1]), (tid, ""), ("nope", secret), (tid, "ä" + secret), ("", "")):
+        assert not core.team_code_ok(g, tid_, code)
+
+
+def test_plan_signature_follows_the_plan(game):
+    g, tid = game
+    sig = core.plan_signature(g, tid)
+    core.change_build(g, tid, "onwind", 1)
+    assert core.plan_signature(g, tid) != sig
+    core.change_build(g, tid, "onwind", -1)
+    assert core.plan_signature(g, tid) == sig      # changed back: the simulation is current again
+
+
+def test_short_team_code(game):
+    g, tid = game
+    code = core.team_short_code(g, tid)
+    assert len(code) == core.CODE_LEN and set(code) <= set(core.CODE_CHARS)
+    assert not set(code) & set("0O1I")                       # nothing that is easily mixed up
+    pretty = core.format_short_code(code)
+    for typed in (code, pretty, pretty.lower(), " " + code[:3] + " " + code[3:] + " "):
+        assert core.team_by_short_code(g, typed) == tid, typed
+    for typed in ("", "ABC", code[:-1], code + "X", "ÄBC-123", None):
+        assert core.team_by_short_code(g, typed) is None, typed
+    others = [core.add_team(g, f"T{i}")[0] for i in range(30)]
+    codes = [g["teams"][t]["code"] for t in [tid, *others]]
+    assert len(set(codes)) == len(codes)                     # unique within the game
+    old = others[0]
+    del g["teams"][old]["code"]                              # team of a game saved before codes existed
+    assert core.team_short_code(g, old) == g["teams"][old]["code"] and core.team_by_short_code(g, g["teams"][old]["code"]) == old
+
+
+def test_reset_team_access():
+    g = core.new_game()
+    tid, _ = core.add_team(g, "Team A")
+    old_secret, old_code = g["teams"][tid]["secret"], core.team_short_code(g, tid)
+    core.reset_team_access(g, tid)
+    t = g["teams"][tid]
+    assert t["secret"] != old_secret and core.team_short_code(g, tid) != old_code
+    assert core.team_by_short_code(g, old_code) is None
+    assert core.team_by_short_code(g, core.team_short_code(g, tid)) == tid
+    assert not core.team_code_ok(g, tid, old_secret) and core.team_code_ok(g, tid, t["secret"])
+
+
+def test_builtin_presets_are_valid():
+    import yaml
+    from ptz.server import host
+    found = host.builtin_presets()
+    assert {k.split(":", 1)[1] for k in found} == set(host.BUILTIN_LABELS)
+    for p in found.values():
+        part = yaml.safe_load(p.read_text(encoding="utf-8"))
+        cfg = {**core.default_config(), **part}
+        assert set(part) <= set(core.default_config()), part
+        assert core.thresholds_ok(cfg) and len(cfg["timer_minutes"]) == cfg["stages"]
+    assert host.preset_options()["builtin:1_workshop_90"] == "Workshop 90 Min. (1. Runde)"
+
+
+def _disp(hours=8760, gaps=()):
+    import numpy as np
+    import pandas as pd
+    d = pd.DataFrame({c: np.full(hours, 10.0) for c in ["onwind", "offwind", "solar_utility", "solar_rooftop"]})
+    d["demand"] = 60.0
+    d["lost_load"] = 0.0
+    for h, v in gaps:
+        d.loc[h, "lost_load"] = v
+    return d
+
+
+def test_replay_week_choice():
+    from ptz.game import runner
+    # gaps decide; starts are whole days
+    start, why = runner.replay_week([_disp(gaps=[(5000, 3.0)]), _disp(gaps=[(5010, 2.0)])], None)
+    assert why == "gaps" and start % 24 == 0 and start <= 5000 and 5010 < start + 168
+    # with a disaster only weeks inside it count, even if there are larger gaps elsewhere
+    ev = {"kind": "storm", "start": 2000, "hours": 4 * 168}
+    start, why = runner.replay_week([_disp(gaps=[(6000, 9.0), (2300, 1.0)])], ev)
+    assert why == "event" and 2000 <= start <= 2000 + 3 * 168 and start <= 2300 < start + 168
+    # no gaps at all: the week with the least wind and sun
+    d = _disp()
+    d.loc[3000:3100, "onwind"] = 0.0
+    start, why = runner.replay_week([d], None)
+    assert why == "residual" and start <= 3000 and 3100 < start + 168
+    # event at the very end of the year: the week still fits
+    start, _ = runner.replay_week([_disp()], {"kind": "heat", "start": 8700, "hours": 4 * 168})
+    assert start == 8760 - 168
+
+
+def test_replay_default_teams():
+    from ptz.server import projector
+    rows = [(f"t{i}", f"T{i}", _disp(gaps=[(100, 5.0)] if i in (2, 4) else [])) for i in range(6)]
+    data = {"start": 0, "rows": rows}
+    # first and last place, then the teams short of power in that week, in ranking order
+    assert projector.default_replay_teams(data) == ["t0", "t2", "t4", "t5"]
+    assert projector.default_replay_teams({"start": 0, "rows": rows[:3]}) == ["t0", "t1", "t2"]
+    ticker, clock = projector.replay_ticker(data, ["t0", "t2"])
+    assert len(ticker) == len(clock) == 169 and "T2" in ticker[100] and "T2 1 h" in ticker[168]

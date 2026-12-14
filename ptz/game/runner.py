@@ -11,6 +11,23 @@ from ptz.game import core
 from ptz.i18n import TDict, num, tr
 
 
+# system check: a demanding stage-4 portfolio (lots of wind and sun, storage, hydrogen with imports, flexibility,
+# neighbours' storage), solved in the extreme winter - about as heavy as a real team in the last stage
+CHECK_ARGS = {"cap": {"onwind": 110e3, "offwind": 30e3, "solar_utility": 150e3, "solar_rooftop": 60e3, "battery": 40e3,
+                      "gas_new": 15e3, "gas_new_h2": 25e3, "h2_package": 15e3, "h2_storage": 20e6, "h2_import": 45e3,
+                      "biomass": 4e3, "biomass_flex": 4e3, "ror": 4e3, "trade": 45e3, "flex_shift": 12e3,
+                      "flex_shed": 5e3, "phs": 9.9e3, "reserve": 3.6e3, "waste": 1.9e3},
+              "year": 2045, "weather_year": 2009, "demand_shock": 0.0, "event": None, "biomass_energy_share": 1.0}
+
+
+def check_job() -> float:
+    """System check: seconds for one demanding stage calculation in a solver process."""
+    import time
+    t = time.perf_counter()
+    simulate(**CHECK_ARGS)
+    return time.perf_counter() - t
+
+
 def run_engine(args: dict) -> tuple[dict, pd.DataFrame]:
     """Process-pool friendly wrapper: returns (summary, dispatch GW)."""
     r = simulate(**args)
@@ -102,6 +119,36 @@ def hour_label(h: int) -> str:
     import datetime as dt
     t = dt.datetime(2001, 1, 1) + dt.timedelta(hours=int(h))
     return tr("{0}. {1}, {2}:00 Uhr", t.day, tr(MONTHS[t.month - 1]), t.hour)
+
+
+WEEK = 168
+VRE = ["onwind", "offwind", "solar_utility", "solar_rooftop"]
+
+
+def replay_week(disps: list[pd.DataFrame], event: dict | None) -> tuple[int, str]:
+    """Week to replay on the projector (start hour, reason) for the dispatch of several teams.
+    With a disaster: the week inside it with the largest supply gaps of all teams together ("event"), or, without
+    gaps, the one with the least wind and sun compared with demand. Without a disaster: the week of the year with the
+    largest gaps ("gaps"), else the one with the least wind and sun ("residual"). Starts are whole days."""
+    n = min(len(d) for d in disps)
+    if n < WEEK:
+        return 0, "residual"
+    lo, hi = 0, n - WEEK
+    if event:
+        lo = int(max(0, min(event["start"], hi)))
+        hi = int(max(lo, min(event["start"] + event.get("hours", WEEK) - WEEK, hi)))
+    starts = np.arange(lo, hi + 1, 24) if event else np.arange(0, hi + 1, 24)
+
+    def best(arr):
+        c = np.concatenate([[0.0], np.cumsum(arr)])
+        sums = c[starts + WEEK] - c[starts]
+        return int(starts[int(np.argmax(sums))]), float(sums.max())
+    gaps = sum(d["lost_load"].to_numpy()[:n] for d in disps)
+    start, total = best(gaps)
+    if total > 0.1:
+        return start, "event" if event else "gaps"
+    resid = sum((d["demand"] - d[[c for c in VRE if c in d]].sum(axis=1)).to_numpy()[:n] for d in disps)
+    return best(resid)[0], "event" if event else "residual"
 
 
 def _de(x: float, d: int = 1) -> str:

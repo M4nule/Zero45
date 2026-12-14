@@ -84,3 +84,43 @@ def test_wrong_pins_are_slowed_down():
     assert app.pin_guessing_blocked(req)
     assert not app.pin_guessing_blocked(other)
     app.FAILED_PINS.clear()
+
+
+def test_wrong_host_passwords_are_limited():
+    from ptz.server import app
+    dev = [SimpleNamespace(client=SimpleNamespace(host=f"192.168.43.{i}")) for i in range(10, 20)]
+    laptop = SimpleNamespace(client=SimpleNamespace(host="127.0.0.1"))
+    app.FAILED_LOGINS.clear()
+    for _ in range(app.LOGIN_TRIES_PER_DEVICE):
+        assert not app.login_blocked(dev[0])
+        app.note_wrong_login(dev[0])
+    assert app.login_blocked(dev[0]) and not app.login_blocked(dev[1])      # per device
+    for d in dev[1:]:
+        for _ in range(app.LOGIN_TRIES_PER_DEVICE - 1):
+            app.note_wrong_login(d)
+    assert app.login_blocked(dev[9])                                          # all devices together
+    app.note_wrong_login(laptop)
+    assert not app.login_blocked(laptop)                                      # the game laptop is never locked out
+    app.FAILED_LOGINS.clear()
+
+
+def test_orjson_is_not_used():
+    """orjson has unpatched security bugs: NiceGUI must use Python's own json module (see pyproject.toml)."""
+    import sys
+    from nicegui import json as nicegui_json
+    assert sys.modules.get("orjson") is None
+    assert nicegui_json.dumps.__module__.endswith("builtin_wrapper")
+
+
+def test_devices_per_team_are_counted():
+    from ptz.server import runtime
+    rt = runtime.Runtime({"pin": "123456", "phase": "build", "stage": 0, "teams": {}})
+    v = rt.version
+    rt.device_seen("t1", "page-a", "browser-1", "192.168.43.20")
+    rt.device_seen("t1", "page-b", "browser-1", "192.168.43.20")   # second tab of the same browser
+    rt.device_seen("t1", "page-c", "browser-2", "192.168.43.21")
+    assert rt.device_count("t1") == 2 and rt.device_ips("t1") == ["192.168.43.20", "192.168.43.21"]
+    assert rt.version > v                                            # the game master page updates
+    rt.device_gone("t1", "page-c")
+    rt.device_gone("t1", "page-c")
+    assert rt.device_count("t1") == 1 and rt.device_count("other") == 0
