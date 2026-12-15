@@ -193,6 +193,7 @@ async def test_projector_follows_the_game():
         await tick()
         await beamer.should_see("0 von 1 Teams fertig")
         await beamer.should_see("Ziele in Stufe 1")
+        await beamer.should_see("test/join")               # the join address stays next to the PIN
 
         await close_stage(host, rt)
         await tick()

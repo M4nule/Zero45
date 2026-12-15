@@ -15,7 +15,7 @@ from ptz.i18n import tr
 from ptz.server import rules, runtime
 from ptz.server.replay import REPLAY_JS, replay_dialog
 from ptz.server.standings import debrief, last_result_stage, podium, ranking_table, stage_charts
-from ptz.server.theme import PHASE_DE, SEP, STAGE_LABELS, qr_svg
+from ptz.server.theme import PHASE_DE, SEP, STAGE_LABELS, join_address, qr_svg
 from ptz.server.widgets import event_lines, icon_line, timer_text
 
 PROJ_CSS = """<style>
@@ -91,6 +91,8 @@ def build_projector(rt: runtime.Runtime, join_urls: list[str]):
                 with ui.column().classes("items-center gap-0"):
                     ui.label(tr("Spiel-PIN")).classes("ptz-muted")
                     ui.label(st["pin"]).classes("text-5xl font-extrabold tracking-widest")
+                    if join_urls:   # for latecomers, a second device of a team, or a phone that lost the page
+                        ui.label(join_address(join_urls)).classes("text-2xl font-mono")
 
     def team_chips(ready_colors: bool):
         chips = []

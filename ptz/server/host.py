@@ -18,7 +18,7 @@ from ptz.i18n import tr
 from ptz.server import rules, runtime, standings
 from ptz.server.facilitator import facilitator_card
 from ptz.server.settings import system_check_row
-from ptz.server.theme import PHASE_DE, SEP, STAGE_LABELS, de, qr_svg
+from ptz.server.theme import PHASE_DE, SEP, STAGE_LABELS, de, join_address, qr_svg
 from ptz.server.widgets import ask, show_timer, team_link_dialog, team_link_url
 
 HOST_CSS = "<style>.ptz-host { font-size: 18px; } .ptz-host .q-table td, .ptz-host .q-table th { font-size: 1.05rem; }</style>"
@@ -54,6 +54,8 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
                 with ui.column().classes("items-center gap-1"):
                     ui.label(tr("Spiel-PIN")).classes("ptz-muted")
                     ui.label(st["pin"]).classes("text-5xl font-extrabold tracking-widest")
+                    if join_urls:
+                        ui.label(join_address(join_urls)).classes("text-lg font-mono")
                     ui.button(tr("Beamer-Ansicht"), icon="cast",
                               on_click=lambda: ui.navigate.to("/beamer", new_tab=True)).props("outline dense").tooltip(
                         tr("Öffnet in einem neuen Tab, was alle sehen dürfen (ohne Team-Links und Steuerung) – "
@@ -176,9 +178,7 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
 
     @ui.refreshable
     def lobby_box():
-        if st["phase"] != "lobby" and st["stage"] > 0:   # later stages: only a short line for teams joining late
-            if join_urls and st["phase"] != "finished" and not st.get("join_closed"):
-                ui.label(f"{tr('Beitreten')}: {join_urls[0]}/join{SEP}PIN {st['pin']}").classes("ptz-muted")
+        if st["phase"] != "lobby" and st["stage"] > 0:   # later stages: PIN and address stay in the header
             return
         with ui.card().classes("w-full ptz-card"):
             with ui.row().classes("items-center gap-6 flex-wrap"):

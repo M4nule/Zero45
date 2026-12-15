@@ -23,6 +23,11 @@ INFLUENCE_ICONS = {"resilience": "shield", "innovation": "rocket_launch", "h2_de
                    "h2_grid": "hub", "grid_eu": "public", "flex": "electric_car"}
 
 
+def join_address(join_urls: list[str]) -> str:
+    """The join address as people type it, short: 192.168.1.10:8000/join (first address = the one in the QR code)."""
+    return join_urls[0].removeprefix("http://").removeprefix("https://") + "/join"
+
+
 def qr_svg(url: str) -> str:
     """QR code of a link as inline SVG (join page, team links)."""
     img = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=12)
