@@ -59,7 +59,7 @@ INFLUENCE = TDict({   # one sentence each (cards and rules); details in INFLUENC
 INFLUENCE_GROUPS = [("Politik & Gesellschaft", ["social", "innovation", "resilience"]),
                     ("Technik & Infrastruktur", ["h2_demo", "h2_grid", "grid_eu", "flex"])]
 INFLUENCE_DETAIL = TDict({
-    "h2_demo": "Elektrolyse gibt es nur mit dieser Karte. Sie läuft nur mit deutschem Ökostrom-Überschuss.",
+    "h2_demo": "Elektrolyse gibt es nur mit dieser Karte. Sie läuft mit dem Strom eurer neuen Wind- und Solaranlagen oder mit Ökostrom-Überschuss.",
     "h2_grid": "Teuer, aber CO₂-frei. Import: " + "; ".join(
         f"{y}: {_hi['capacity_mw'][y] / 1e3:.0f} GW H₂ (≈ {_hi['capacity_mw'][y] * _eff / 1e3:.0f} GW Strom) "
         f"zu {_hi['price'][y]:.0f} €/MWh H₂" for y in sorted(_hi["capacity_mw"]) if _hi["capacity_mw"][y] > 0) + ".",
@@ -452,6 +452,15 @@ def portfolio(game: dict, tid: str, aged: bool = True) -> dict:
     return cap
 
 
+def new_renewables(game: dict, tid: str) -> dict:
+    """MW of wind and solar the team has built itself (with this stage's draft), without the start fleet: these plants
+    may supply the team's electrolysers like a supply contract (see ptz.engine.model.simulate)."""
+    cap = portfolio(game, tid, aged=False)
+    start = game["teams"][tid]["start_cap"]
+    return {k: max(0.0, cap[k] - (start.get(k, 0.0) if k.startswith("solar") else 0.0))
+            for k in ("onwind", "offwind", "solar_utility", "solar_rooftop")}
+
+
 def flex_max(game: dict, tid: str) -> float:
     """Max. effective flexibilisation MW: max_per_base x kept biomass base capacity."""
     k = assumptions()["technologies"]["biomass_flex"].get("max_per_base", 1.0)
@@ -751,7 +760,8 @@ def engine_args(game: dict, tid: str, luck: dict | None = None) -> dict:
     """Arguments for ptz.engine.model.simulate. luck=None -> Dispatch-Simulator (normal year, no shocks)."""
     a = assumptions()
     year = stage_years()[game["stage"]]
-    args = {"cap": portfolio(game, tid), "year": year, "biomass_energy_share": biomass_share(game, tid)}
+    args = {"cap": portfolio(game, tid), "year": year, "biomass_energy_share": biomass_share(game, tid),
+            "ppa_mw": new_renewables(game, tid)}
     if luck is None:
         args.update(weather_year=a["normal_weather_year"], demand_shock=0.0, event=None)
     else:

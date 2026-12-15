@@ -311,14 +311,14 @@ def build_rules(cfg: dict, current: int | None = None, team: dict | None = None,
     for t in core.NEW_TECHS:
         mw = (core.mw_per_token(team, t, y_now, cfg) if team is not None
               else cfg["token_value_bn"] * 1e9 / (tech[t]["invest"][y_now] * 1e3))
-        use = {"battery": tr("Speicher (4 h Volllast)"), "h2_package": tr("nach Überschuss"), "h2_storage": tr("Wochen–Monate"),
+        use = {"battery": tr("Speicher (4 h Volllast)"), "h2_package": tr("nach Wind & Sonne"), "h2_storage": tr("Wochen–Monate"),
                "gas_new": tr("steuerbar"), "biomass_flex": tr("steuerbar")}.get(t) or f"{de(cf[t], 0)} %"
         fmt = (lambda v: f"{de(v / 1e6, 1)} TWh H₂") if t == "h2_storage" else gw
         rows.append([f'<span style="color:{tcolor(t)}">■</span> <b>{core.LABELS[t]}</b>', f"+{fmt(mw)}",
                      fmt(_have(team, t, y_now)), use, RISK_DE[cfg["backlash_risk"][t]], tdesc(t)])
     _table([tr("Anlage"), tr("pro Token"), tr("vorhanden"), tr("Auslastung"), tr("Protest-Risiko"), tr("Wofür?")], rows, "lrrrrl")
     _bullets([
-        tr("**Wasserstoff braucht drei Bausteine:** **Elektrolyse** macht Wasserstoff aus deutschem Ökostrom-Überschuss (nicht aus Import- oder Kohle-/Gasstrom), der **Speicher** (Salzkaverne) bewahrt ihn über Wochen auf, **umgerüstete Gasturbinen** machen daraus wieder Strom (nur etwa ein Viertel kommt zurück). Zwei Einfluss-Karten, jeweils ab der Stufe danach: „Demonstrationsprogramm Wasserstoff“ = eigener grüner Wasserstoff (Elektrolyse, Speicher, Umrüstung); „Wasserstoff-Netz & Import“ = teurer Wasserstoff von außen (Speicher, Umrüstung, Import, aber keine Elektrolyse). Beide zusammen kosten zwei Token. Die Import-Leistung ist in GW Wasserstoff angegeben – daraus wird nur etwa 40 % Strom. Das Spiel zeigt an, für wie viele Tage euer Speicher reicht."),
+        tr("**Wasserstoff braucht drei Bausteine:** **Elektrolyse** macht Wasserstoff aus dem Strom eurer neu gebauten Wind- und Solaranlagen oder aus Ökostrom-Überschuss (nicht aus Import- oder Kohle-/Gasstrom), der **Speicher** (Salzkaverne) bewahrt ihn über Wochen auf, **umgerüstete Gasturbinen** machen daraus wieder Strom (nur etwa ein Viertel kommt zurück). Zwei Einfluss-Karten, jeweils ab der Stufe danach: „Demonstrationsprogramm Wasserstoff“ = eigener grüner Wasserstoff (Elektrolyse, Speicher, Umrüstung); „Wasserstoff-Netz & Import“ = teurer Wasserstoff von außen (Speicher, Umrüstung, Import, aber keine Elektrolyse). Beide zusammen kosten zwei Token. Die Import-Leistung ist in GW Wasserstoff angegeben – daraus wird nur etwa 40 % Strom. Das Spiel zeigt an, für wie viele Tage euer Speicher reicht."),
         tr("**Biomasse-Flexibilisierung:** gleiche Menge Biogas, aber mehr Leistung genau dann, wenn Strom knapp ist (höchstens das Dreifache der weiterbetriebenen Biomasse)."),
         tr("**Alte Wind- und Solaranlagen** gehen nach und nach vom Netz. Die Kacheln im Bauen-Tab zeigen, wie viel in der nächsten Stufe noch läuft."),
         tr("**Lerneffekt:** Was ihr baut, wird für euch in den nächsten Stufen etwas billiger."),

@@ -236,8 +236,10 @@ Link weitergegeben wurde. Die Höchstzahl der Teams lässt sich während des Spi
 - **Biomasse-Flexibilisierung**: mehr Leistung bei gleicher Jahresenergie, höchstens bis zur
   dreifachen Leistung der weiterbetriebenen Biomasse.
 - **Wasserstoff** – drei Bausteine, getrennt ausbaubar: **Elektrolyse** (~1.900 €/kW, 62–68 %,
-  25 Jahre, ~5 GW je Token; läuft nur mit dem deutschen Ökostrom-Überschuss der jeweiligen Stunde – grüner
-  Wasserstoff, kein Import- oder Fossilstrom), **Wasserstoff-Speicher** in Salzkavernen (~2,7 €/kWh H₂, 100 Jahre,
+  25 Jahre, ~5 GW je Token; nutzt in jeder Stunde, was die selbst gebauten Wind- und Solaranlagen des Teams
+  gerade erzeugen – wie ein Liefervertrag, nach den EU-Regeln für grünen Wasserstoff (gleiche Stunde, neue
+  Anlagen) – oder den deutschen Ökostrom-Überschuss, je nachdem, was größer ist; nie direkt Import- oder
+  Fossilstrom), **Wasserstoff-Speicher** in Salzkavernen (~2,7 €/kWh H₂, 100 Jahre,
   ~3,7 TWh H₂ je Token) und **auf H₂ umgerüstete Gasturbinen** (Umrüstung der neu gebauten
   Gasturbinen, 120 €/kW ohne Token, ~41 %; danach nur noch Wasserstoff, kein Erdgas). Rundweg ≈ 25 %.
   Umrüsten geht erst, wenn Elektrolyse und Speicher gebaut oder in der Stufe eingeplant sind (oder Import

@@ -6,7 +6,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from ptz.engine.model import simulate
+from ptz.engine.model import assumptions, simulate
 from ptz.game import core
 from ptz.i18n import TDict, TList, num, tr
 
@@ -199,6 +199,25 @@ def _de(x: float, d: int = 1) -> str:
     return num(x, d)
 
 
+def h2_balance(summary: dict, disp: pd.DataFrame | None) -> dict | None:
+    """Hydrogen over the year (TWh H₂): made by electrolysis, imported, burnt in the converted turbines, and how full
+    the store got. None if the plan has no hydrogen. disp is in GW; h2_soc in GWh H₂."""
+    if disp is None or "h2_soc" not in disp or "gas_new_h2" not in disp:
+        return None
+    turb = np.clip(disp["gas_new_h2"].to_numpy(), 0, None)
+    el_in = np.clip(-disp["electrolyser"].to_numpy(), 0, None) if "electrolyser" in disp else np.zeros(len(disp))
+    soc = np.clip(disp["h2_soc"].to_numpy(), 0, None)
+    imp = summary.get("h2_import_twh", 0.0)
+    if turb.sum() < 1 and el_in.sum() < 1 and soc.max() < 1 and imp < 0.01:
+        return None
+    tech = assumptions()["technologies"]
+    year = summary.get("year")
+    eff_el = tech["h2_package"]["electrolyser_efficiency"].get(year, 0.65)
+    return {"made": float(el_in.sum()) * eff_el / 1e3, "imported": imp,
+            "used": float(turb.sum()) / tech["gas_new"]["efficiency"] / 1e3,
+            "store_max": float(soc.max()) / 1e3, "soc": soc}
+
+
 def insights(summary: dict, disp: pd.DataFrame | None, cost: dict | None = None, jumps: bool = False) -> list:
     """Up to five plain-language explanations of a simulated year ("Warum?"). jumps=True: (text, week start or None)
     pairs - the week that shows what the line is about (for a click on the line)."""
@@ -212,6 +231,21 @@ def insights(summary: dict, disp: pd.DataFrame | None, cost: dict | None = None,
             h = int(np.argmax(ll))
             week[len(out)] = week_start(h, len(disp))
             out.append(tr("Größte Versorgungslücke: {0} GW am {1} – Wind und Sonne lieferten da nur {2} GW bei {3} GW Verbrauch.", _de(ll[h]), hour_label(h), _de(vre[h]), _de(disp['demand'].iloc[h])))
+            h2 = h2_balance(summary, disp)
+            if h2:
+                # Converted turbines with spare power while load is lost: the only reason is missing fuel (the model
+                # would run them otherwise). Say how much hydrogen was missing.
+                tu = np.clip(disp["gas_new_h2"].to_numpy(), 0, None)
+                tmax = float(tu.max())
+                gap = ll > 0.1
+                idle = gap & (tu < 0.5 * tmax)
+                if tmax > 1 and gap.sum() and idle.sum() >= 0.3 * gap.sum():
+                    eff = assumptions()["technologies"]["gas_new"]["efficiency"]
+                    missing = float(np.minimum(ll, tmax - tu)[gap].sum()) / eff / 1e3
+                    week[len(out)] = week_start(h, len(disp))
+                    src = (tr("{0} TWh aus Elektrolyse und {1} TWh Import", _de(h2['made']), _de(h2['imported']))
+                           if h2["imported"] > 0.01 else tr("{0} TWh aus eigener Elektrolyse", _de(h2['made'])))
+                    out.append(tr("Es fehlte Wasserstoff, nicht Turbinen: In {0} % der Lückenstunden liefen eure H₂-Turbinen kaum. Euer ganzer Wasserstoff des Jahres ({1}) wurde verbrannt; um die Lücken zu schließen, wären etwa {2} TWh H₂ mehr nötig gewesen. Mehr Elektrolyse, Wasserstoff-Import oder Gaskraftwerke als Rückhalt helfen.", _de(100 * idle.sum() / gap.sum(), 0), src, _de(missing, 0)))
         else:
             resid = disp["demand"].to_numpy() - vre
             h = int(np.argmax(resid))

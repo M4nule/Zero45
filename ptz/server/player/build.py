@@ -20,7 +20,7 @@ SECTIONS = [
     ("Speicher & Flexibilität", "Verschieben Strom von Überschuss- in Knappheitsstunden.", ["battery", "biomass_flex"]),
     ("Steuerbare Kraftwerke", "Liefern auch bei Dunkelflaute – mit Erdgas oder, umgerüstet, mit Wasserstoff.",
      ["gas_new"]),
-    ("Wasserstoff", "Drei Bausteine, die zusammenpassen müssen: Elektrolyse macht aus Überschussstrom Wasserstoff, "
+    ("Wasserstoff", "Drei Bausteine, die zusammenpassen müssen: Elektrolyse macht aus Ökostrom Wasserstoff, "
                     "der Speicher bewahrt ihn für Wochen auf, umgerüstete Gasturbinen machen wieder Strom daraus.",
      ["h2_package", "h2_storage"]),
 ]
@@ -214,9 +214,9 @@ class BuildTab(Tab):
             rows = [(tr("Bisher gebaut"), built_txt(t["cap"][tech])), (tr("Noch möglich"), gw(room))]
         elif tech == "h2_package":
             eff = self.a["technologies"]["h2_package"]["electrolyser_efficiency"][y]
-            rows = [(tr("Bisher gebaut"), built_txt(t["cap"][tech])), (tr("Läuft nur"), tr("bei Ökostrom-Überschuss")),
+            rows = [(tr("Bisher gebaut"), built_txt(t["cap"][tech])), (tr("Läuft mit"), tr("Strom eurer neuen Wind- und Solaranlagen oder Überschuss")),
                     (tr("Braucht"), tr("Speicher + umgerüstete Gasturbinen"))]
-            info.append(tr("Wirkungsgrad {0} % (Strom → Wasserstoff). Läuft nur, wenn Wind, Sonne und Laufwasser in Deutschland mehr liefern als gebraucht wird – kein Import- oder Fossilstrom.", de(eff * 100, 0)))
+            info.append(tr("Wirkungsgrad {0} % (Strom → Wasserstoff). Läuft mit dem Strom, den eure selbst gebauten Wind- und Solaranlagen gerade erzeugen – wie ein Liefervertrag, nach den EU-Regeln für grünen Wasserstoff –, oder mit Ökostrom-Überschuss in Deutschland; nie mit Import- oder Fossilstrom. Den übrigen Verbrauch decken dann andere Kraftwerke oder Importe.", de(eff * 100, 0)))
         elif tech == "h2_storage":
             e_t = self.a["technologies"]["gas_new"]["efficiency"]
             rows = [(tr("Bisher gebaut"), built_txt(t["cap"][tech])),

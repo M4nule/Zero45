@@ -229,8 +229,9 @@ members may mean a link was passed on. The maximum number of teams can be change
 - **Biomass flexibilisation**: more capacity for the same annual energy, at most up to
   three times the capacity of the biomass kept.
 - **Hydrogen** – three building blocks, expandable separately: **electrolysis** (~1,900 €/kW, 62–68 %,
-  25 years, ~5 GW per token; runs only on the German green-power surplus of the respective hour – green
-  hydrogen, no imported or fossil power), **hydrogen storage** in salt caverns (~2.7 €/kWh H₂, 100 years,
+  25 years, ~5 GW per token; in each hour it may use what the team's own newly built wind and solar plants
+  produce – like a supply contract, following the EU rules for green hydrogen (same hour, additional plants) – or
+  the German green-power surplus, whichever is larger; never imported or fossil power directly), **hydrogen storage** in salt caverns (~2.7 €/kWh H₂, 100 years,
   ~3.7 TWh H₂ per token) and **gas turbines converted to H₂** (conversion of the newly built
   gas turbines, 120 €/kW without a token, ~41 %; afterwards hydrogen only, no natural gas). Round trip ≈ 25 %.
   Conversion is only possible when electrolysis and storage are built or planned in the stage (or imports

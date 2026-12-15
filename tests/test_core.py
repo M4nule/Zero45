@@ -674,3 +674,45 @@ def test_simulation_log_and_restore():
     core.finish_resolution(g)
     core.start_stage(g)
     assert team["sim_log"] == []                        # a new stage starts without tests
+
+
+def test_hydrogen_shortage_insight():
+    """"Warum?" names missing hydrogen when the converted turbines idle during supply gaps - not when they run flat out."""
+    import numpy as np
+    import pandas as pd
+    from ptz.game import runner
+    n = 400
+    cols = ["onwind", "offwind", "solar_utility", "solar_rooftop", "demand", "lost_load", "gas_new_h2", "electrolyser",
+            "h2_soc", "curtailment"]
+    disp = pd.DataFrame({c: np.zeros(n) for c in cols})
+    disp["demand"] = 100.0
+    disp.loc[200:220, "lost_load"] = 30.0
+    disp.loc[100:150, "gas_new_h2"] = 40.0          # hydrogen burnt elsewhere, turbines idle during the gap
+    disp.loc[0:99, "electrolyser"] = -20.0
+    disp["h2_soc"] = 500.0
+    summary = {"year": 2040, "lole_hours": 21, "generation_twh": {}, "served_twh": 900, "h2_import_twh": 0.0}
+    lines = runner.insights(summary, disp)
+    assert any("Es fehlte Wasserstoff" in x for x in lines)
+    assert runner.h2_balance(summary, disp)["made"] > 0
+
+    disp.loc[200:220, "gas_new_h2"] = 40.0          # turbines at full power during the gap: not a fuel problem
+    assert not any("Es fehlte Wasserstoff" in x for x in runner.insights(summary, disp))
+    no_h2 = disp.drop(columns=["gas_new_h2", "h2_soc"])
+    assert runner.h2_balance(summary, no_h2) is None
+
+
+def test_electrolysis_can_use_own_new_plants():
+    """Electrolysers may use what the team's new wind and solar plants produce (supply contract), not only surplus."""
+    g = core.new_game()
+    tid, _ = core.add_team(g, "A")
+    core.start_stage(g)
+    core.change_build(g, tid, "onwind", 2)
+    new = core.new_renewables(g, tid)
+    assert new["onwind"] > 0 and new["offwind"] == 0 and new["solar_utility"] == 0   # the start fleet does not count
+    assert core.engine_args(g, tid)["ppa_mw"] == new
+
+    cap = {**model.fixed_capacities(2030), "onwind": 20000, "gas": 60000, "h2_package": 5000,
+           "h2_storage": 5e6, "gas_new_h2": 5000, "trade": 0}
+    plain = model.simulate(cap, 2030, 2008)["summary"]["electrolyser_twh"]
+    ppa = model.simulate(cap, 2030, 2008, ppa_mw={"onwind": 20000})["summary"]["electrolyser_twh"]
+    assert ppa > plain + 1

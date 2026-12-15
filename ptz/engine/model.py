@@ -221,8 +221,11 @@ class Event:
 
 
 def simulate(cap: dict, year: int, weather_year: int, demand_shock: float = 0.0,
-             event: Event | dict | None = None, biomass_energy_share: float = 1.0) -> dict:
-    """Optimise hourly dispatch. cap: MW per CAP_KEYS. Returns summary metrics and hourly dispatch (GW)."""
+             event: Event | dict | None = None, biomass_energy_share: float = 1.0,
+             ppa_mw: dict | None = None) -> dict:
+    """Optimise hourly dispatch. cap: MW per CAP_KEYS. ppa_mw: MW of the team's newly built wind and solar plants
+    (onwind, offwind, solar_utility, solar_rooftop) that may supply the electrolysers like a supply contract.
+    Returns summary metrics and hourly dispatch (GW)."""
     t0 = time.time()
     a = assumptions()
     tech = a["technologies"]
@@ -339,15 +342,22 @@ def simulate(cap: dict, year: int, weather_year: int, demand_shock: float = 0.0,
                   marginal_cost=float(tech["h2_import"]["price"][year]))
         if cap["h2_package"] > 0:
             el_eff = h2["electrolyser_efficiency"][year]
-            # Green hydrogen only: electrolysis may only use the German renewable surplus of the hour (wind, solar
-            # and run-of-river available beyond demand) - not imports or fossil power (cf. the EU rules for
-            # renewable hydrogen: renewable electricity in the same hour). Batteries cannot feed it either.
+            # Green hydrogen only (EU rules for renewable hydrogen, Delegated Regulation 2023/1184: renewable power in
+            # the same hour, from 2030; additional plants). In each hour the electrolysers may draw the larger of
+            # (a) the German renewable surplus (wind, solar and run-of-river available beyond demand) and
+            # (b) what the team's NEWLY BUILT wind and solar plants can produce - like a supply contract (PPA) with
+            #     new plants: the rest of the demand is then covered by other plants or imports, as in reality.
+            # Never imports, fossil power or batteries directly. A fixed bound per hour (p_max_pu): no extra
+            # variables or constraints.
             vre_avail = sum(cap[k] * avail(k, pr[prof]) for k, prof in
                             [("onwind_old", "onwind_old"), ("onwind", "onwind"), ("offwind_old", "offwind_old"),
                              ("offwind", "offwind"), ("solar_utility", "solar_utility"), ("solar_rooftop", "solar"),
                              ("ror", "ror")])
             surplus = np.clip(vre_avail - demand, 0.0, None)
-            el_max = np.minimum(avail("h2_package"), surplus / cap["h2_package"])
+            ppa = sum(float((ppa_mw or {}).get(k, 0.0)) * avail(k, pr[prof]) for k, prof in
+                      [("onwind", "onwind"), ("offwind", "offwind"), ("solar_utility", "solar_utility"),
+                       ("solar_rooftop", "solar")])
+            el_max = np.minimum(avail("h2_package"), np.maximum(surplus, ppa) / cap["h2_package"])
             n.add("Link", "electrolyser", bus0="DE", bus1="H2", p_nom=cap["h2_package"], efficiency=el_eff,
                   p_max_pu=pd.Series(el_max, index=snaps))
         if cap["gas_new_h2"] > 0:

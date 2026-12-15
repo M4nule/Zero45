@@ -52,7 +52,7 @@ TECH = {
     "battery": ("#c2549d", "battery_charging_full", "Verschiebt Strom z. B. vom Mittag in den Abend; voll geladen reicht er 4 h bei voller Leistung."),
     "biomass_flex": ("#6aae5a", "tune", "Mehr Leistung an Biogasanlagen: gleiche Energiemenge, aber gezielt bei Knappheit."),
     "gas_new": ("#e07b67", "local_fire_department", "Günstige Gasturbinen als Reserve: jederzeit startbereit, stoßen CO₂ aus – auf H₂ umrüstbar."),
-    "h2_package": ("#8e5bd6", "science", "Elektrolyse: macht aus deutschem Ökostrom-Überschuss Wasserstoff – für Speicher und umgerüstete Gasturbinen."),
+    "h2_package": ("#8e5bd6", "science", "Elektrolyse: macht aus Ökostrom Wasserstoff – aus euren neuen Wind- und Solaranlagen oder aus Überschuss – für Speicher und umgerüstete Gasturbinen."),
     "h2_storage": ("#6d28d9", "propane_tank", "Salzkaverne: bewahrt Wasserstoff über Wochen und Monate auf – günstig pro TWh."),
     "coal": ("#6b5b45", "factory", "Hohe CO₂-Emissionen, träge (mind. 15 % Leistung). Gesetzlicher Ausstieg."),
     "gas": ("#d64545", "local_fire_department", "Bestehende Gaskraftwerke: steuerbar, stoßen CO₂ aus."),

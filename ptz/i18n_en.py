@@ -649,8 +649,8 @@ EN = {
         "Credit tokens",
     "Noch möglich":
         "Still possible",
-    "Wirkungsgrad {0} % (Strom → Wasserstoff). Läuft nur, wenn Wind, Sonne und Laufwasser in Deutschland mehr liefern als gebraucht wird – kein Import- oder Fossilstrom.":
-        "Efficiency {0} % (electricity → hydrogen). Runs only when wind, sun and run-of-river in Germany supply more than is needed – no imported or fossil power.",
+    "Wirkungsgrad {0} % (Strom → Wasserstoff). Läuft mit dem Strom, den eure selbst gebauten Wind- und Solaranlagen gerade erzeugen – wie ein Liefervertrag, nach den EU-Regeln für grünen Wasserstoff –, oder mit Ökostrom-Überschuss in Deutschland; nie mit Import- oder Fossilstrom. Den übrigen Verbrauch decken dann andere Kraftwerke oder Importe.":
+        "Efficiency {0} % (electricity → hydrogen). Runs on the power your own new wind and solar plants are producing – like a supply contract, following the EU rules for green hydrogen – or on surplus green power in Germany; never on imported or fossil power. The rest of the demand is then covered by other power plants or imports.",
     "Behaltene Kohle läuft immer mit mindestens 15 % Leistung (Fernwärme, Tagebau) und ist träge – auch wenn Wind und Sonne genug liefern. Hohe CO₂-Emissionen.":
         "Coal you keep always runs at least at 15 % (district heating, mines) and is slow – even when wind and sun supply enough. High CO₂ emissions.",
     "Kohleausstieg: in dieser Stufe höchstens {0}.":
@@ -701,10 +701,10 @@ EN = {
         "Plus: damage from supply gaps",
     "Bau-Token: {0} von {1} übrig":
         "Build tokens: {0} of {1} left",
-    "Läuft nur":
-        "Runs only",
-    "bei Ökostrom-Überschuss":
-        "with surplus green power",
+    "Läuft mit":
+        "Runs on",
+    "Strom eurer neuen Wind- und Solaranlagen oder Überschuss":
+        "power of your new wind and solar plants, or surplus power",
     "Braucht":
         "Needs",
     "Speicher + umgerüstete Gasturbinen":
@@ -911,8 +911,8 @@ EN = {
         "Protest risk",
     "Wofür?":
         "What for?",
-    "**Wasserstoff braucht drei Bausteine:** **Elektrolyse** macht Wasserstoff aus deutschem Ökostrom-Überschuss (nicht aus Import- oder Kohle-/Gasstrom), der **Speicher** (Salzkaverne) bewahrt ihn über Wochen auf, **umgerüstete Gasturbinen** machen daraus wieder Strom (nur etwa ein Viertel kommt zurück). Zwei Einfluss-Karten, jeweils ab der Stufe danach: „Demonstrationsprogramm Wasserstoff“ = eigener grüner Wasserstoff (Elektrolyse, Speicher, Umrüstung); „Wasserstoff-Netz & Import“ = teurer Wasserstoff von außen (Speicher, Umrüstung, Import, aber keine Elektrolyse). Beide zusammen kosten zwei Token. Die Import-Leistung ist in GW Wasserstoff angegeben – daraus wird nur etwa 40 % Strom. Das Spiel zeigt an, für wie viele Tage euer Speicher reicht.":
-        "**Hydrogen needs three building blocks:** **electrolysis** makes hydrogen from German surplus green power (not from imported, coal or gas power), the **storage** (salt cavern) keeps it for weeks, **converted gas turbines** turn it back into electricity (only about a quarter comes back). Two influence cards, each from the following stage: “Hydrogen demonstration programme” = your own green hydrogen (electrolysis, storage, conversion); “Hydrogen grid & imports” = expensive hydrogen from abroad (storage, conversion, imports, but no electrolysis). Both together cost two tokens. Import capacity is given in GW of hydrogen – only about 40 % of it becomes electricity. The game shows how many days your storage lasts.",
+    "**Wasserstoff braucht drei Bausteine:** **Elektrolyse** macht Wasserstoff aus dem Strom eurer neu gebauten Wind- und Solaranlagen oder aus Ökostrom-Überschuss (nicht aus Import- oder Kohle-/Gasstrom), der **Speicher** (Salzkaverne) bewahrt ihn über Wochen auf, **umgerüstete Gasturbinen** machen daraus wieder Strom (nur etwa ein Viertel kommt zurück). Zwei Einfluss-Karten, jeweils ab der Stufe danach: „Demonstrationsprogramm Wasserstoff“ = eigener grüner Wasserstoff (Elektrolyse, Speicher, Umrüstung); „Wasserstoff-Netz & Import“ = teurer Wasserstoff von außen (Speicher, Umrüstung, Import, aber keine Elektrolyse). Beide zusammen kosten zwei Token. Die Import-Leistung ist in GW Wasserstoff angegeben – daraus wird nur etwa 40 % Strom. Das Spiel zeigt an, für wie viele Tage euer Speicher reicht.":
+        "**Hydrogen needs three building blocks:** **electrolysis** makes hydrogen from the power of your newly built wind and solar plants or from surplus green power (not from imported, coal or gas power), the **storage** (salt cavern) keeps it for weeks, **converted gas turbines** turn it back into electricity (only about a quarter comes back). Two influence cards, each from the following stage: “Hydrogen demonstration programme” = your own green hydrogen (electrolysis, storage, conversion); “Hydrogen grid & imports” = expensive hydrogen from abroad (storage, conversion, imports, but no electrolysis). Both together cost two tokens. Import capacity is given in GW of hydrogen – only about 40 % of it becomes electricity. The game shows how many days your storage lasts.",
     "**Biomasse-Flexibilisierung:** gleiche Menge Biogas, aber mehr Leistung genau dann, wenn Strom knapp ist (höchstens das Dreifache der weiterbetriebenen Biomasse).":
         "**Biomass flexibilisation:** the same amount of biogas, but more capacity exactly when power is scarce (at most three times the biomass you keep).",
     "**Alte Wind- und Solaranlagen** gehen nach und nach vom Netz. Die Kacheln im Bauen-Tab zeigen, wie viel in der nächsten Stufe noch läuft.":
@@ -1011,8 +1011,8 @@ EN = {
         "At most … €/MWh:",
     "Speicher (4 h Volllast)":
         "Storage (4 h full load)",
-    "nach Überschuss":
-        "when there is a surplus",
+    "nach Wind & Sonne":
+        "depends on wind & sun",
     "Wochen–Monate":
         "weeks–months",
     "steuerbar":
@@ -1129,8 +1129,8 @@ EN = {
         "Flexible demand",
     "E-Autos, Wärmepumpen und Industrie passen ihren Verbrauch an – ab der nächsten Stufe.":
         "Electric cars, heat pumps and industry adapt their consumption – from the next stage.",
-    "Elektrolyse gibt es nur mit dieser Karte. Sie läuft nur mit deutschem Ökostrom-Überschuss.":
-        "Electrolysis is only available with this card. It runs only on German surplus green power.",
+    "Elektrolyse gibt es nur mit dieser Karte. Sie läuft mit dem Strom eurer neuen Wind- und Solaranlagen oder mit Ökostrom-Überschuss.":
+        "Electrolysis is only available with this card. It runs on the power of your new wind and solar plants or on surplus green power.",
     "Teuer, aber CO₂-frei. Import: 2035: 15 GW H₂ (≈ 6 GW Strom) zu 140 €/MWh H₂; 2040: 30 GW H₂ (≈ 12 GW Strom) zu 125 €/MWh H₂; 2045: 45 GW H₂ (≈ 18 GW Strom) zu 110 €/MWh H₂.":
         "Expensive, but CO₂-free. Imports: 2035: 15 GW H₂ (≈ 6 GW electricity) at 140 €/MWh H₂; 2040: 30 GW H₂ (≈ 12 GW electricity) at 125 €/MWh H₂; 2045: 45 GW H₂ (≈ 18 GW electricity) at 110 €/MWh H₂.",
     "Verbrauch wird innerhalb eines Tages verschoben; die Industrie verzichtet bei Knappheit (ab 300 €/MWh). Wächst mit jeder Stufe.":
@@ -1227,8 +1227,8 @@ EN = {
         "More capacity at biogas plants: same amount of energy, but targeted at scarce hours.",
     "Günstige Gasturbinen als Reserve: jederzeit startbereit, stoßen CO₂ aus – auf H₂ umrüstbar.":
         "Cheap gas turbines as a reserve: ready to start at any time, emit CO₂ – can be converted to H₂.",
-    "Elektrolyse: macht aus deutschem Ökostrom-Überschuss Wasserstoff – für Speicher und umgerüstete Gasturbinen.":
-        "Electrolysis: turns German surplus green power into hydrogen – for storage and converted gas turbines.",
+    "Elektrolyse: macht aus Ökostrom Wasserstoff – aus euren neuen Wind- und Solaranlagen oder aus Überschuss – für Speicher und umgerüstete Gasturbinen.":
+        "Electrolysis: turns green power into hydrogen – from your new wind and solar plants or from surplus power – for storage and converted gas turbines.",
     "Salzkaverne: bewahrt Wasserstoff über Wochen und Monate auf – günstig pro TWh.":
         "Salt cavern: keeps hydrogen for weeks and months – cheap per TWh.",
     "Hohe CO₂-Emissionen, träge (mind. 15 % Leistung). Gesetzlicher Ausstieg.":
@@ -1361,8 +1361,8 @@ EN = {
         "Dispatchable power plants",
     "Liefern auch bei Dunkelflaute – mit Erdgas oder, umgerüstet, mit Wasserstoff.":
         "Deliver even in dark doldrums – with natural gas or, once converted, with hydrogen.",
-    "Drei Bausteine, die zusammenpassen müssen: Elektrolyse macht aus Überschussstrom Wasserstoff, der Speicher bewahrt ihn für Wochen auf, umgerüstete Gasturbinen machen wieder Strom daraus.":
-        "Three building blocks that must fit together: electrolysis makes hydrogen from surplus power, the storage keeps it for weeks, converted gas turbines turn it back into electricity.",
+    "Drei Bausteine, die zusammenpassen müssen: Elektrolyse macht aus Ökostrom Wasserstoff, der Speicher bewahrt ihn für Wochen auf, umgerüstete Gasturbinen machen wieder Strom daraus.":
+        "Three building blocks that must fit together: electrolysis makes hydrogen from green power, the storage keeps it for weeks, converted gas turbines turn it back into electricity.",
     "Erzeugungs- und Speicherkosten":
         "Generation and storage costs",
     "ohne Netze, Umlagen, Steuern":
@@ -1896,4 +1896,19 @@ EN = {
         'This test no longer exists.',
     'Dieser Plan passt nicht mehr zum Spielstand.':
         'This plan no longer fits the game.',
+    # hydrogen balance of a simulated year
+    '{0} TWh aus Elektrolyse und {1} TWh Import':
+        '{0} TWh from electrolysis and {1} TWh imported',
+    '{0} TWh aus eigener Elektrolyse':
+        '{0} TWh from your own electrolysis',
+    'Es fehlte Wasserstoff, nicht Turbinen: In {0} % der Lückenstunden liefen eure H₂-Turbinen kaum. Euer ganzer Wasserstoff des Jahres ({1}) wurde verbrannt; um die Lücken zu schließen, wären etwa {2} TWh H₂ mehr nötig gewesen. Mehr Elektrolyse, Wasserstoff-Import oder Gaskraftwerke als Rückhalt helfen.':
+        'Hydrogen was missing, not turbines: in {0} % of the gap hours your H₂ turbines hardly ran. All of your '
+        'hydrogen for the year ({1}) was burnt; closing the gaps would have needed about {2} TWh more H₂. More '
+        'electrolysis, hydrogen imports or gas plants as a backup help.',
+    'Wasserstoff erzeugt / verbraucht':
+        'Hydrogen produced / used',
+    '{0} / {1} TWh H₂':
+        '{0} / {1} TWh H₂',
+    'H₂-Speicher höchstens gefüllt':
+        'H₂ store at most filled',
 }

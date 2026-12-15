@@ -13,6 +13,15 @@ from ptz.server.theme import COST_LABEL, COST_NOTE, SEP, de
 from ptz.server.widgets import kv, points_box
 
 
+def h2_rows(summary: dict, disp) -> list[tuple[str, str]]:
+    """Key figures: the year's hydrogen balance (only if the plan has hydrogen)."""
+    h2 = runner.h2_balance(summary, disp)
+    if not h2:
+        return []
+    return [(tr("Wasserstoff erzeugt / verbraucht"), tr("{0} / {1} TWh H₂", de(h2['made']), de(h2['used']))),
+            (tr("H₂-Speicher höchstens gefüllt"), f"{de(h2['store_max'])} TWh H₂")]
+
+
 def results_block(summary: dict, ev: dict, stage: int, cfg: dict, disp=None, sim: bool = False,
                   compare: str | None = None, on_jump=None):
     """Three big category boxes, "Warum?" lines and details. on_jump(start hour): a click on a "Warum?" line that
@@ -72,6 +81,7 @@ def results_block(summary: dict, ev: dict, stage: int, cfg: dict, disp=None, sim
                 (tr("Abregelung"), f"{de(summary['curtailment_twh'])} TWh"),
                 (tr("Elektrolyse"), f"{de(summary['electrolyser_twh'])} TWh"),
                 (tr("Wasserstoff-Import"), f"{de(summary.get('h2_import_twh', 0))} TWh H₂"),
+                *h2_rows(summary, disp),
                 (tr("Import"), f"{de(summary.get('import_twh', 0))} TWh"),
                 (tr("Export"), f"{de(summary.get('export_twh', 0))} TWh")])
         with ui.expansion(tr("{0} im Detail", tr(COST_LABEL)), icon="euro").classes("flex-1 min-w-[260px] ptz-card"):
