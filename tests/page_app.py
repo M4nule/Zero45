@@ -14,7 +14,9 @@ from ptz.server import runtime
 sys.modules.pop("ptz.server.app", None)
 srv = importlib.import_module("ptz.server.app")
 
-srv.ARGS.update(local=True, join_urls=["http://test"])   # the options the server would get from cli.py
+# the options the server would get from cli.py; a fixed password, so the tests do not depend on PTZ_PASSWORD being
+# set in the shell that runs them
+srv.ARGS.update(local=True, join_urls=["http://test"], password="energiewende")
 runtime.GAMES_DIR = page_support.GAMES_DIR
 runtime.run_job = page_support.run_job
 ui.run(storage_secret="page tests", language="de", reload=False)
