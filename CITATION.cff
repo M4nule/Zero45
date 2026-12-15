@@ -10,8 +10,8 @@ abstract: >-
 authors:
   - family-names: Lerschmacher
     given-names: Manuel
-version: 0.2.0
-date-released: 2026-12-03
+version: 0.3.0
+date-released: 2026-12-15
 license: GPL-2.0-or-later
 repository-code: https://github.com/M4nule/Zero45.git  
 keywords:
