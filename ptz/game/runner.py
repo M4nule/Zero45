@@ -8,7 +8,7 @@ import pandas as pd
 
 from ptz.engine.model import simulate
 from ptz.game import core
-from ptz.i18n import TDict, num, tr
+from ptz.i18n import TDict, TList, num, tr
 
 
 # system check: a demanding stage-4 portfolio (lots of wind and sun, storage, hydrogen with imports, flexibility,
@@ -78,32 +78,78 @@ SERIES_COLORS = {
 }
 
 
-def week_shortcuts(disp: pd.DataFrame, event: dict | None = None) -> dict[str, int]:
-    """Start hour of interesting weeks (168 h windows)."""
-    def best(x: np.ndarray, mode="max") -> int:
-        s = pd.Series(x).rolling(168).sum().to_numpy()[167:]
-        i = int(np.nanargmax(s) if mode == "max" else np.nanargmin(s))
-        return i
+WEEK = 168
+VRE = ["onwind", "offwind", "solar_utility", "solar_rooftop"]
+FOSSIL = ["coal", "gas", "gas_new", "other_fossil", "reserve"]
+MERGE_HOURS = 96   # shortcuts whose weeks start less than 4 days apart show (nearly) the same week: one button
 
-    wind = (disp["onwind"] + disp["offwind"]).to_numpy()
-    solar = (disp["solar_utility"] + disp["solar_rooftop"]).to_numpy()
-    resid = disp["demand"].to_numpy() - wind - solar - disp["ror"].to_numpy()
-    out = {tr("Spitzenlast"): max(0, min(int(np.argmax(disp["demand"].to_numpy())) - 84, 8760 - 168)),
-           tr("Dunkelflaute (höchste Residuallast)"): best(resid),
-           tr("Wenigster Wind"): best(wind, "min"),
-           tr("Meiste Sonne"): best(solar),
-           tr("Meiste Abregelung"): best(disp["curtailment"].to_numpy())}
-    if disp["lost_load"].sum() > 0.1:
-        out = {tr("Größte Versorgungslücke"): best(disp["lost_load"].to_numpy()), **out}
-    if disp["battery_discharge"].sum() > 0.1:
-        out[tr("Meiste Batterienutzung")] = best(disp["battery_discharge"].to_numpy())
-    if "reserve" in disp and disp["reserve"].sum() > 0.1:
-        out[tr("Meiste Reserve-Einsätze")] = best(disp["reserve"].to_numpy())
-    h2 = (disp["h2_turbine"] + disp["gas_new_h2"]).to_numpy()
-    if h2.sum() > 0.1:
-        out[tr("Meiste Wasserstoff-Verstromung")] = best(h2)
+
+def week_start(h: int, n: int = 8760) -> int:
+    """Start of the week shown around hour h (h in the middle)."""
+    return int(max(0, min(h - WEEK // 2, n - WEEK)))
+
+
+def short_date(h: int) -> str:
+    """'ab 7. Dez' for the start hour of a week."""
+    import datetime as dt
+    t = dt.datetime(2001, 1, 1) + dt.timedelta(hours=int(h))
+    return tr("ab {0}. {1}", t.day, MONTHS_SHORT[t.month - 1])
+
+
+def week_shortcuts(disp: pd.DataFrame, event: dict | None = None) -> list[dict]:
+    """Interesting weeks of a simulated year, problems first: [{"label", "start", "note"}]. Weeks that (nearly)
+    coincide are merged into one entry ("Dunkelflaute / Wenigster Wind")."""
+    n = len(disp)
+
+    def week_sum(x: np.ndarray) -> np.ndarray:
+        return pd.Series(x).rolling(WEEK).sum().to_numpy()[WEEK - 1:]   # index = start hour
+
+    def best(x: np.ndarray, mode="max") -> int:
+        s = week_sum(x)
+        return int(np.nanargmax(s) if mode == "max" else np.nanargmin(s))
+
+    def col(*names) -> np.ndarray:
+        return sum((disp[c].to_numpy() for c in names if c in disp), np.zeros(n))
+
+    wind, sun = col("onwind", "offwind"), col("solar_utility", "solar_rooftop")
+    ll, fossil, h2 = col("lost_load"), col(*FOSSIL), col("h2_turbine", "gas_new_h2")
+    cand = []   # (label, start, note), in order of importance
+    if ll.sum() > 0.1:
+        s = best(ll)
+        cand.append((tr("Größte Versorgungslücke"), s, tr("bis {0} GW fehlen", _de(ll[s:s + WEEK].max()))))
     if event:
-        out[tr("Katastrophenzeitraum")] = int(event["start"])
+        cand.append((tr("Katastrophenzeitraum"), int(min(event["start"], n - WEEK)),
+                     EVENT_SHORT.get(event["kind"], "")))
+    resid = disp["demand"].to_numpy() - wind - sun - col("ror")
+    s = best(resid)
+    cand.append((tr("Dunkelflaute"), s, tr("Wind + Sonne Ø {0} GW", _de((wind + sun)[s:s + WEEK].mean(), 0))))
+    s = best(wind, "min")
+    cand.append((tr("Wenigster Wind"), s, tr("Wind Ø {0} GW", _de(wind[s:s + WEEK].mean(), 0))))
+    h = int(np.argmax(disp["demand"].to_numpy()))
+    cand.append((tr("Spitzenlast"), week_start(h, n), tr("Spitze {0} GW", _de(disp["demand"].iloc[h], 0))))
+    if fossil.sum() > 0.1:
+        s = best(fossil)
+        cand.append((tr("Meiste fossile Erzeugung"), s, tr("{0} TWh fossil", _de(fossil[s:s + WEEK].sum() / 1e3))))
+    if h2.sum() > 0.1:
+        s = best(h2)
+        cand.append((tr("Meiste Wasserstoff-Verstromung"), s, tr("{0} TWh aus Wasserstoff",
+                                                                 _de(h2[s:s + WEEK].sum() / 1e3))))
+    for key, label, note in (("reserve", "Meiste Reserve-Einsätze", "{0} TWh Reserve"),
+                             ("battery_discharge", "Meiste Batterienutzung", "{0} TWh aus Batterien"),
+                             ("curtailment", "Meiste Abregelung", "{0} TWh abgeregelt")):
+        x = col(key)
+        if x.sum() > 0.1:
+            s = best(x)
+            cand.append((tr(label), s, tr(note, _de(x[s:s + WEEK].sum() / 1e3))))
+    out: list[dict] = []
+    for label, start, note in cand:
+        same = next((o for o in out if abs(o["start"] - start) < MERGE_HOURS), None)
+        if same:
+            if same["label"].count(" / ") == 0:   # at most two names on a button
+                same["label"] += " / " + label
+        else:
+            out.append({"label": label, "start": start, "note": f"{short_date(start)} · {note}" if note
+                        else short_date(start)})
     return out
 
 
@@ -113,16 +159,14 @@ def daily(disp: pd.DataFrame) -> pd.DataFrame:
 
 MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
           "November", "Dezember"]
+MONTHS_SHORT = TList(["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"])
+EVENT_SHORT = TDict({"storm": "Sturm/Hochwasser", "dunkelflaute": "Kalte Dunkelflaute", "heat": "Hitze & Dürre"})
 
 
 def hour_label(h: int) -> str:
     import datetime as dt
     t = dt.datetime(2001, 1, 1) + dt.timedelta(hours=int(h))
     return tr("{0}. {1}, {2}:00 Uhr", t.day, tr(MONTHS[t.month - 1]), t.hour)
-
-
-WEEK = 168
-VRE = ["onwind", "offwind", "solar_utility", "solar_rooftop"]
 
 
 def replay_week(disps: list[pd.DataFrame], event: dict | None) -> tuple[int, str]:
@@ -155,19 +199,23 @@ def _de(x: float, d: int = 1) -> str:
     return num(x, d)
 
 
-def insights(summary: dict, disp: pd.DataFrame | None, cost: dict | None = None) -> list[str]:
-    """Up to four plain-language explanations of a simulated year ("Warum?")."""
+def insights(summary: dict, disp: pd.DataFrame | None, cost: dict | None = None, jumps: bool = False) -> list:
+    """Up to five plain-language explanations of a simulated year ("Warum?"). jumps=True: (text, week start or None)
+    pairs - the week that shows what the line is about (for a click on the line)."""
     out = []
+    week = {}   # line index -> week start
     g = summary.get("generation_twh", {})
     if disp is not None:
         ll = disp["lost_load"].to_numpy()
         vre = (disp["onwind"] + disp["offwind"] + disp["solar_utility"] + disp["solar_rooftop"]).to_numpy()
         if summary["lole_hours"] > 0 and ll.max() > 0.05:
             h = int(np.argmax(ll))
+            week[len(out)] = week_start(h, len(disp))
             out.append(tr("Größte Versorgungslücke: {0} GW am {1} – Wind und Sonne lieferten da nur {2} GW bei {3} GW Verbrauch.", _de(ll[h]), hour_label(h), _de(vre[h]), _de(disp['demand'].iloc[h])))
         else:
             resid = disp["demand"].to_numpy() - vre
             h = int(np.argmax(resid))
+            week[len(out)] = week_start(h, len(disp))
             out.append(tr("Keine Versorgungslücke. Knappste Stunde: {0} – {1} GW mussten steuerbare Kraftwerke, Speicher und Importe liefern.", hour_label(h), _de(resid[h])))
     served = max(summary.get("served_twh", 0), 1e-6)
     gas = g.get("gas", 0) + g.get("gas_new", 0)
@@ -178,6 +226,10 @@ def insights(summary: dict, disp: pd.DataFrame | None, cost: dict | None = None)
         parts = [tr("Erdgas {0} %", _de(100 * gas / served, 0)), tr("Kohle {0} %", _de(100 * coal / served, 0))]
         if other / served > 0.005:
             parts.append(tr("Sonstige/Reserve/Abfall {0} %", _de(100 * other / served, 0)))
+        cols = [c for c in FOSSIL if disp is not None and c in disp]
+        if cols and len(disp) >= WEEK:
+            f = sum(disp[c].to_numpy() for c in cols)
+            week[len(out)] = int(np.nanargmax(pd.Series(f).rolling(WEEK).sum().to_numpy()[WEEK - 1:]))
         out.append(tr("Fossile Kraftwerke lieferten {0} % des Stroms ({1}) – {2} Mt CO₂.", _de(100 * fossil / served, 0), ', '.join(parts), _de(summary.get('co2_mt', 0))))
     else:
         out.append(tr("Praktisch kein fossiler Strom in diesem Jahr."))
@@ -187,13 +239,16 @@ def insights(summary: dict, disp: pd.DataFrame | None, cost: dict | None = None)
     vre_gen = sum(g.get(k, 0) for k in ["onwind", "offwind", "solar_utility", "solar_rooftop"])
     curt = summary.get("curtailment_twh", 0)
     if curt > 0.05 * (vre_gen + curt) and curt > 1:
+        if disp is not None and "curtailment" in disp and len(disp) >= WEEK:
+            week[len(out)] = int(np.nanargmax(disp["curtailment"].rolling(WEEK).sum().to_numpy()[WEEK - 1:]))
         out.append(tr("{0} TWh Wind- und Sonnenstrom wurden abgeregelt ({1} % des möglichen) – Speicher oder Elektrolyse könnten ihn nutzen.", _de(curt), _de(100 * curt / (vre_gen + curt), 0)))
     if cost:
         blocks = {tr("Investitionen"): cost.get("capex_bn", 0), tr("Fixe Betriebskosten"): cost.get("fom_bn", 0),
                   tr("Brennstoff, CO₂ & variable Kosten"): cost.get("opex_bn", 0)}
         k = max(blocks, key=blocks.get)
         out.append(tr("Größter Kostenblock: {0} mit {1} Mrd. €/Jahr (von {2} Mrd. € gesamt).", k, _de(blocks[k]), _de(cost.get('total_bn', 0))))
-    return out[:5]
+    out = out[:5]
+    return [(line, week.get(i)) for i, line in enumerate(out)] if jumps else out
 
 
 def grouped(d: pd.DataFrame, groups: dict) -> dict[str, np.ndarray]:

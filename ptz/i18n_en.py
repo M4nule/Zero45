@@ -885,8 +885,8 @@ EN = {
         "Use influence tokens for measures such as hydrogen or acceptance.",
     "Simulator":
         "Simulator",
-    "Probelauf eures Plans mit Diagramm.":
-        "Test run of your plan with a chart.",
+    "Probelauf eures Plans mit Diagramm. Knöpfe darunter springen zu den wichtigen Wochen; ein Klick auf eine „Warum?“-Zeile zeigt die passende Woche. Die Tabelle „Eure Testläufe“ listet alle Tests der Stufe – den Plan eines früheren Tests könnt ihr wiederherstellen.":
+        "Test run of your plan with a chart. Buttons below it jump to the important weeks; clicking a “Why?” line shows the matching week. The table “Your tests” lists all tests of the stage – you can restore the plan of an earlier test.",
     "Ergebnisse":
         "Results",
     "Was im Jahr wirklich passiert ist – mit Punkten und Diagrammen.":
@@ -897,8 +897,8 @@ EN = {
         "Your points and decisions in all stages.",
     "Kopfzeile":
         "Header",
-    "Bau-Token als Kästchen (gefüllt = verplant, orange = Kredit) und eure Punkte.":
-        "Build tokens as boxes (filled = planned, orange = credit) and your points.",
+    "Bau-Token als Kästchen (gefüllt = verplant, orange = Kredit) und eure Punkte. Das Geräte-Symbol verbindet ein weiteres Gerät mit eurem Team (QR-Code oder Team-Code).":
+        "Build tokens as boxes (filled = planned, orange = credit) and your points. The devices icon connects another device to your team (QR code or team code).",
     "Was es ist":
         "What it is",
     "Maßnahme":
@@ -1552,8 +1552,8 @@ EN = {
         'CO₂ emissions',
     'CO₂-freier Strom':
         'CO₂-free electricity',
-    'Das ist lang. Weniger Teams, oder – wenn genug Arbeitsspeicher frei ist (etwa 1,3 GB pro Prozess) – beim Start mehr Rechenprozesse wählen: -Workers N (Windows) bzw. --workers N.':
-        'That is long. Use fewer teams or – if there is enough free memory (about 1.3 GB per process) – start with more solver processes: -Workers N (Windows) or --workers N.',
+    'Das ist lang. Weniger Teams, oder – wenn genug Arbeitsspeicher frei ist (bis ~{0} GB pro Prozess) – beim Start mehr Rechenprozesse wählen: -Workers N (Windows) bzw. --workers N.':
+        'That is long. Use fewer teams or – if there is enough free memory (up to ~{0} GB per process) – start with more solver processes: -Workers N (Windows) or --workers N.',
     'Die Beamer-Ansicht öffnet sich über die Spielleitung (Knopf „Beamer-Ansicht“).':
         'Open the projector view from the game master page (button “Projector view”).',
     'Dieses Gerät ist nicht mehr in seinem Team angemeldet (Team entfernt oder neuer Team-Code).':
@@ -1648,8 +1648,8 @@ EN = {
         'What would you do differently next time?',
     'Für alle: Welches Ziel war am schwersten – Versorgung, Klimaschutz oder Kosten? Warum?':
         'For everyone: which goal was hardest – supply, climate or cost? Why?',
-    'Was fehlt dem Spiel gegenüber der Wirklichkeit (Netze, Wärme, Verkehr, Politik …)?':
-        'What does the game leave out compared with reality (grids, heating, transport, politics …)?',
+    'Was war im Spiel leichter als in der Wirklichkeit?':
+        'What was easier in the game than in reality?',
     'Workshop 90 Min. (1. Runde)':
         'Workshop 90 min (round 1)',
     '2. Runde / erfahrene Gruppen':
@@ -1695,4 +1695,205 @@ EN = {
         'the week with the largest supply gaps',
     '{0} GW fehlen':
         '{0} GW short',
+    # facilitator notes, week buttons
+    '1–2 Teams fragen: Was hat euch überrascht? Was macht ihr in der nächsten Stufe anders?':
+        'Ask 1–2 teams: what surprised you? What will you do differently in the next stage?',
+    'Alte Gaskraftwerke laufen weiter und stoßen CO₂ aus, während die CO₂-Grenze weiter sinkt.':
+        'Old gas power plants keep running and emit CO₂ while the CO₂ limit keeps falling.',
+    'Am günstigsten: {0} ({1} €/MWh)':
+        'Cheapest: {0} ({1} €/MWh)',
+    'Ampeln nur knapp grün: Im schwierigen oder extremen Wetterjahr reicht das nicht.':
+        'Traffic lights only just green: not enough in a difficult or extreme weather year.',
+    'Ansagen':
+        'To say',
+    'Apr':
+        'Apr',
+    'Aug':
+        'Aug',
+    'Dez':
+        'Dec',
+    'Feb':
+        'Feb',
+    'Jan':
+        'Jan',
+    'Jul':
+        'Jul',
+    'Jun':
+        'Jun',
+    'Mär':
+        'Mar',
+    'Nov':
+        'Nov',
+    'Okt':
+        'Oct',
+    'Sep':
+        'Sep',
+    'Aufgaben im Team verteilen: eine Person baut, eine testet, eine hat Karten und Zeit im Blick.':
+        'Split the tasks in the team: one person builds, one tests, one keeps an eye on cards and time.',
+    'Auswertung (ca. 9 Min.): 3 Teams je 90 Sekunden – Strategie in einem Satz, was hat überrascht, was würdet ihr anders machen?':
+        'Debrief (about 9 min): 3 teams, 90 seconds each – strategy in one sentence, what surprised you, what would you do differently?',
+    'Beamer-Ansicht öffnen und auf den Beamer ziehen – diese Seite bleibt bei dir.':
+        'Open the projector view and drag it to the projector – this page stays with you.',
+    'Beitritt testen: mit einem zweiten Gerät den QR-Code scannen.':
+        'Test joining: scan the QR code with a second device.',
+    'Beste Stufe: {0} ({1} Punkte)':
+        'Best this stage: {0} ({1} points)',
+    'Darauf achten':
+        'Watch for',
+    'Eine Wasserstoff-Karte jetzt wirkt 2045. Gasturbinen umrüsten, sobald Elektrolyse und Speicher (oder das Wasserstoff-Netz) da sind.':
+        'A hydrogen card now works in 2045. Convert gas turbines once electrolysis and storage (or the hydrogen grid) are there.',
+    'Einfluss-Token liegen gelassen: Politik-Karten wirken sofort, früh lohnt sich.':
+        'Influence tokens left unused: policy cards work immediately, using them early pays off.',
+    'Fragen: Was war im Spiel leichter als in der Wirklichkeit? Erst sammeln, dann ergänzen, was noch nicht kam: Netze, Genehmigungen und Akzeptanz, Wärme und Verkehr, perfekte Voraussicht, Politik.':
+        'Ask: what was easier in the game than in reality? Collect answers first, then add what has not come up: '
+        'grids, permits and acceptance, heating and transport, perfect foresight, politics.',
+    'Einordnen: Lernspiel, keine Prognose.':
+        'Put it in context: a learning game, not a forecast.',
+    'Ereignisse vorlesen (Pop-up auf dem Beamer), dann kurz die Rangliste zeigen.':
+        'Read out the events (pop-up on the projector), then briefly show the ranking.',
+    'Exporte helfen nicht gegen zu viel CO₂: Gezählt werden Tonnen in Deutschland.':
+        'Exports do not help against too much CO₂: tonnes in Germany are counted.',
+    'Flexible Verbraucher und Netzausbau Europa wirken ebenfalls erst ab der nächsten Stufe.':
+        'Flexible demand and European grid expansion also only work from the next stage.',
+    'Für alle: Welches Ziel war am schwersten – Versorgung, Klimaschutz oder Kosten?':
+        'For everyone: which goal was hardest – supply, climate or cost?',
+    'Gesicherte Leistung mit Speicher & Flex unter der Spitzenlast: {0}':
+        'Firm capacity with storage & flex below peak load: {0}',
+    'Hitze & Dürre':
+        'Heat & drought',
+    'Höchster CO₂-Ausstoß: {0} ({1} Mt)':
+        'Highest CO₂ emissions: {0} ({1} Mt)',
+    'Importe als Polster eingeplant: Bei europaweiter Flaute fehlen sie, und CO₂-frei zählen sie nicht.':
+        'Imports planned as a cushion: they are missing in a Europe-wide lull, and they do not count as CO₂-free.',
+    'Jetzt im Blick':
+        'Right now',
+    'Kalte Dunkelflaute':
+        'Cold dark doldrums',
+    'Klicken: diese Woche im Diagramm zeigen':
+        'Click: show this week in the chart',
+    'Klimaneutral ohne Reserve: Wer alle alten Gaskraftwerke stilllegt, riskiert Lücken im extremen Winter.':
+        'Climate-neutral without a reserve: retiring all old gas plants risks gaps in an extreme winter.',
+    'Kohle bis zur Obergrenze behalten kostet CO₂: Sie läuft immer mit mindestens 15 %.':
+        'Keeping coal up to the limit costs CO₂: it always runs at least at 15 %.',
+    'Kurz erklären (ca. 8 Min.), am besten in einem Demo-Team: Ziele und Punkte → Tab „Bauen“ (Kacheln, Ampeln rechts) → Einfluss-Karten → Simulator → „Fertig melden“.':
+        'Explain briefly (about 8 min), ideally in a demo team: goals and points → “Build” tab (cards, traffic lights on the right) → influence cards → simulator → “Mark as ready”.',
+    'Letzte Gelegenheit für Wasserstoff ab 2040: die Karte jetzt einsetzen.':
+        'Last chance for hydrogen from 2040: use the card now.',
+    'Letzte Stufe: Jede Gegenreaktion gegen eine neue Technologie kostet 2 Punkte – nicht bedenkenlos riskante Technik bauen.':
+        'Last stage: every backlash against a new technology costs 2 points – do not build risky technology carelessly.',
+    'Meiste fossile Erzeugung':
+        'Most fossil generation',
+    'Moderation: Stufe {0} · {1}':
+        'Facilitation: stage {0} · {1}',
+    'Noch nicht simuliert: {0}':
+        'Not simulated yet: {0}',
+    'Noch viele Bau-Token übrig: {0}':
+        'Many build tokens left: {0}',
+    'Nur auf dieser Seite sichtbar, nicht in der Beamer-Ansicht.':
+        'Only visible on this page, not in the projector view.',
+    'Nur billige Sonne gebaut, Ampeln rot: Der Simulator zeigt dann Lücken am Winterabend.':
+        'Only cheap solar built, traffic lights red: the simulator then shows gaps on winter evenings.',
+    'Sind alle Teams da: „Beitritt schließen“. Ein Demo-Team für die Erklärung vor dem Ende von Stufe 1 entfernen.':
+        'Once all teams are in: “Close joining”. Remove a demo team used for the explanation before stage 1 ends.',
+    'Spitze {0} GW':
+        'peak {0} GW',
+    'Sprache: Knopf EN / DE unten links, für jedes Gerät einzeln.':
+        'Language: EN / DE button bottom left, for each device separately.',
+    'Sturm/Hochwasser':
+        'Storm/flood',
+    'Systemcheck: zeigt, wie lange eine Stufe mit der geplanten Zahl an Teams dauert.':
+        'System check: shows how long a stage takes with the planned number of teams.',
+    'Teams auf den 💡-Tipp im Tab „Ergebnisse“ hinweisen – ein Klick auf eine „Warum?“-Zeile zeigt die passende Woche.':
+        'Point teams to the 💡 tip in the “Results” tab – clicking a “Why?” line shows the matching week.',
+    'Technik-Karten (Wasserstoff, Netz, Flexible Verbraucher) wirken erst ab der nächsten Stufe – jetzt also nicht mehr. Politik-Karten wirken sofort.':
+        'Technology cards (hydrogen, grid, flexible demand) only work from the next stage – so not any more now. Policy cards work immediately.',
+    'Versorgungslücken: {0}':
+        'Supply gaps: {0}',
+    'Viele alte Windräder gehen vom Netz – Ersatz einplanen.':
+        'Many old wind turbines go offline – plan replacements.',
+    'Vorschau auf die nächste Stufe: {0}':
+        'Preview of the next stage: {0}',
+    'Was in Stufe 1 gebaut wurde, bleibt. Wer wenig gebaut hat, braucht jetzt viel gesicherte Leistung.':
+        'What was built in stage 1 stays. Teams that built little now need a lot of firm capacity.',
+    'Wasserstoff unvollständig: Elektrolyse ohne Speicher oder ohne umgerüstete Turbinen nützt wenig (das Spiel warnt).':
+        'Hydrogen incomplete: electrolysis without storage or without converted turbines is of little use (the game warns).',
+    'Wasserstoff unvollständig: {0}':
+        'Hydrogen incomplete: {0}',
+    'Wasserstoff- und Technik-Karten wirken erst ab der nächsten Stufe: Wer 2040 Wasserstoff will, braucht die Karte spätestens in Stufe 2.':
+        'Hydrogen and technology cards only work from the next stage: teams that want hydrogen in 2040 need the card in stage 2 at the latest.',
+    'Wind + Sonne Ø {0} GW':
+        'wind + sun avg. {0} GW',
+    'Wind Ø {0} GW':
+        'wind avg. {0} GW',
+    'Zweite Runde? Neues Spiel mit der Vorlage „2. Runde / erfahrene Gruppen“. Herausforderung: 2045 höchstens 8 Mt ohne Versorgungslücken.':
+        'Second round? New game with the preset “Round 2 / experienced groups”. Challenge: at most 8 Mt in 2045 without supply gaps.',
+    'ab {0}. {1}':
+        'from {1} {0}',
+    'bis {0} GW fehlen':
+        'up to {0} GW short',
+    '{0} TWh Reserve':
+        '{0} TWh reserve',
+    '{0} TWh abgeregelt':
+        '{0} TWh curtailed',
+    '{0} TWh aus Batterien':
+        '{0} TWh from batteries',
+    '{0} TWh aus Wasserstoff':
+        '{0} TWh from hydrogen',
+    '{0} TWh fossil':
+        '{0} TWh fossil',
+    # delete a running game
+    'Spiel löschen':
+        'Delete game',
+    'Spiel löschen?':
+        'Delete game?',
+    'Spiel {0} gelöscht.':
+        'Game {0} deleted.',
+    'Wird gerade berechnet':
+        'Being calculated',
+    'Die Stufe wird gerade berechnet – bitte danach löschen.':
+        'The stage is being calculated – please delete it afterwards.',
+    'Spielstand, Ergebnisse und Teamnamen werden endgültig entfernt; die Team-Links funktionieren danach nicht mehr.':
+        "Game state, results and team names are removed for good; the team links will no longer work.",
+    # language of a game
+    'Sprache des Spiels':
+        'Language of the game',
+    'Sprache für Team-Seiten, Beitreten und Beamer. Jedes Gerät kann mit dem Knopf EN / DE unten links trotzdem umschalten.':
+        'Language of the team pages, joining and the projector. Every device can still switch with the EN / DE button '
+        'bottom left.',
+    # simulator: earlier tests of the stage, restore a plan
+    'Test':
+        'Test',
+    'Lücke':
+        'Gap',
+    'CO₂':
+        'CO₂',
+    'CO₂-frei':
+        'CO₂-free',
+    'Eure Testläufe in dieser Stufe':
+        'Your tests in this stage',
+    '{0} · {1} Uhr':
+        '{0} · {1}',
+    'aktueller Plan':
+        'current plan',
+    'Wiederherstellen':
+        'Restore',
+    'Ja, wiederherstellen':
+        'Yes, restore',
+    'Erst „Doch noch ändern“':
+        'First click “Make changes after all”',
+    '★ = bester Test (meiste Punkte, dann wenigster CO₂-Ausstoß). Wiederherstellen setzt den Plan dieses Tests zurück – Bau-Token, alte Kraftwerke, Umrüstung, Kredit und Einflusskarten – und kostet keine Simulation.':
+        '★ = best test (most points, then least CO₂). Restore puts back the plan of that test – build tokens, old '
+        'power plants, conversion, credit and influence cards – and does not use a simulation.',
+    'Plan von Test {0} wiederhergestellt.':
+        'Plan of test {0} restored.',
+    'Plan von Test {0} wiederherstellen?':
+        'Restore the plan of test {0}?',
+    'Euer aktueller Plan wurde noch nicht getestet und geht dabei verloren.':
+        'Your current plan has not been tested and will be lost.',
+    'Euer Plan entspricht Test {0} (Zahlen in der Tabelle oben). Das Ergebnis unten gilt für den Plan von {1} Uhr.':
+        'Your plan is the one from test {0} (figures in the table above). The result below is for the plan from {1}.',
+    'Diesen Test gibt es nicht mehr.':
+        'This test no longer exists.',
+    'Dieser Plan passt nicht mehr zum Spielstand.':
+        'This plan no longer fits the game.',
 }

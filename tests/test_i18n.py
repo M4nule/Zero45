@@ -27,10 +27,11 @@ def _code_keys() -> set[str]:
 def _table_keys() -> set[str]:
     """German texts kept in tables and translated when read (TDict, lists translated at the point of use)."""
     from ptz.game import core, runner
-    from ptz.server import charts, player, rules, theme
+    from ptz.server import charts, rules, theme
+    from ptz.server.player import build
     keys = set()
     for d in (core.LABELS, core.INFLUENCE, core.INFLUENCE_DETAIL, core.EVENT_TEXT, core.WEATHER_TEXT,
-              core.CO2_SOURCES, core.CO2_ADVICE, runner.SERIES_LABELS, theme.RISK_DE, player.PHASE_DE):
+              core.CO2_SOURCES, core.CO2_ADVICE, runner.SERIES_LABELS, theme.RISK_DE, theme.PHASE_DE):
         for k in d:
             v = dict.__getitem__(d, k)
             keys.update(v if isinstance(v, tuple) else (v,))
@@ -43,16 +44,23 @@ def _table_keys() -> set[str]:
     keys.update(list.__iter__(rules.STAGE_LABELS))
     for k, v in rules.GLOSSARY:
         keys.update((k, v))
-    for t, i, _ in player.SECTIONS:
+    for t, i, _ in build.SECTIONS:
         keys.update((t, i))
-    keys.update((player.COST_LABEL, player.COST_NOTE))
+    keys.update((theme.COST_LABEL, theme.COST_NOTE))
     keys.update(lab for lab, _, _ in charts.CAP_BAR)
     keys.update(runner.MONTHS)
-    from ptz.server import host, projector
-    keys.update(host.BUILTIN_LABELS.values())
-    keys.update(projector.DEBRIEF_QUESTIONS)
+    from ptz.server import settings, standings
+    keys.update(settings.BUILTIN_LABELS.values())
+    keys.update(standings.DEBRIEF_QUESTIONS)
     keys.update(v[0] for v in charts.PATH_METRICS.values())
     keys.add("Beamer")   # page title (page_frame translates it)
+    from ptz.server import facilitator
+    for group in (facilitator.LOBBY, facilitator.RESULTS, facilitator.FINISHED, *facilitator.SAY, *facilitator.WATCH):
+        keys.update(group)
+    keys.update(list.__iter__(runner.MONTHS_SHORT))
+    keys.update(dict.__getitem__(runner.EVENT_SHORT, k) for k in runner.EVENT_SHORT)
+    keys.update(["Meiste Reserve-Einsätze", "Meiste Batterienutzung", "Meiste Abregelung",
+                 "{0} TWh Reserve", "{0} TWh aus Batterien", "{0} TWh abgeregelt"])   # week buttons
     keys.update(["bearbeitet", "fertig gemeldet", "wird berechnet", "fertig", "Fehler"])    # team status
     keys.update(["Bauen", "Einfluss", "Simulator", "Ergebnisse", "Verlauf", "Regeln"])       # tabs
     keys.update(["Spielregeln", "Beitreten", "Team", "Einzelspiel", "Spielleitung", "Zero45"])  # page titles

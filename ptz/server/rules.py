@@ -8,10 +8,9 @@ from nicegui import ui
 from ptz.engine.model import (assumptions, capacity_factors, demand_total_twh, fixed_capacities,
                               peak_demand_mw, trade_capacity)
 from ptz.game import core
-from ptz.server.theme import CAT, RISK_DE, de, gw, points_color, tcolor, tdesc
-from ptz.i18n import TList, tr
+from ptz.server.theme import CAT, RISK_DE, STAGE_LABELS, de, gw, points_color, tcolor, tdesc
+from ptz.i18n import tr
 
-STAGE_LABELS = TList(["Jetzt–2030", "2031–2035", "2036–2040", "2041–2045"])
 
 
 def _table(header: list[str], rows: list[list[str]], align: str = ""):
@@ -41,18 +40,19 @@ def _bullets(items: list[str]):
     ui.markdown("\n".join(f"- {s}" for s in items)).classes("w-full")
 
 
-def _stage_notes(cfg: dict) -> list[str]:
+def stage_notes(cfg: dict) -> list[str]:
     """One 'watch out' line per stage, computed from the data."""
     a = assumptions()
     ys = core.stage_years()
     coal = a["existing_params"]["coal_max_mw"]
     dem, peak = {y: demand_total_twh(y) for y in ys}, {y: peak_demand_mw(y) for y in ys}
     res = {y: fixed_capacities(y)["reserve"] for y in ys}
+    c45 = cfg['clean_thresholds'][3][0]
     return [
         tr("Kohle höchstens {0}. Einfluss-Token früh einsetzen.", gw(coal[ys[0]], 0)),
         tr("Großer Sprung: Verbrauch +{0} %, Spitzenlast +{1} GW – und nur noch {2} Kohle.", de(100 * (dem[ys[1]] / dem[ys[0]] - 1), 0), de((peak[ys[1]] - peak[ys[0]]) / 1e3, 0), gw(coal[ys[1]], 0)),
         tr("Kohle und Öl sind weg, Reserve nur noch {0}. Viele alte Windräder gehen vom Netz.", gw(res[ys[2]], 0)),
-        tr("Klimaneutral: 5 Klimaschutz-Punkte nur mit ≥ {0} % CO₂-frei", de(cfg['clean_thresholds'][3][0], 1))
+        tr("Klimaneutral: 5 Klimaschutz-Punkte nur mit ≥ {0} % CO₂-frei", de(c45, 0 if float(c45).is_integer() else 1))
         + (tr(" und ≤ {0} Mt CO₂", de(cfg['co2_mt_thresholds'][3][0], 0)) if cfg.get("co2_mt_thresholds") else "") + ".",
     ]
 
@@ -74,7 +74,7 @@ def stage_banner(cfg: dict, s: int, goals: bool = True):
         items.append((tr("CO₂-Ziel (5 Punkte)"), f"≤ {de(cfg['co2_mt_thresholds'][s][0], 0)} Mt"))
     if goals:
         items.append((tr("CO₂-frei (5 Punkte)"), f"≥ {de(cfg['clean_thresholds'][s][0], 0)} %"))
-    note = _stage_notes(cfg)[s] if s < len(_stage_notes(cfg)) else ""
+    note = stage_notes(cfg)[s] if s < len(stage_notes(cfg)) else ""
     with ui.card().classes("w-full ptz-card").style("background:#fffbeb;border-left:8px solid #d97706"):
         ui.label(tr("Stufe {0} ({1}): Das ist neu", s + 1, STAGE_LABELS[s])).classes("text-2xl font-extrabold")
         ui.html('<div style="display:flex;flex-wrap:wrap;gap:10px 28px;font-size:1.35rem">' + "".join(
@@ -114,7 +114,7 @@ def stage_timeline(cfg: dict, current: int | None = None, team: dict | None = No
     a = assumptions()
     years = core.stage_years()
     hist = {h["stage"]: h for h in (team or {}).get("history", [])}
-    tips = _stage_notes(cfg) if notes else []
+    tips = stage_notes(cfg) if notes else []
     with ui.row().classes("w-full gap-2 flex-nowrap overflow-x-auto"):
         for i, y in enumerate(years[:cfg["stages"]]):
             with ui.column().classes("ptz-stage gap-0 flex-1" + (" now" if i == current else "")):
@@ -229,7 +229,8 @@ GLOSSARY = [
 ]
 
 
-def build_rules(cfg: dict, current: int | None = None, team: dict | None = None):
+def build_rules(cfg: dict, current: int | None = None, team: dict | None = None, printing: bool = False):
+    """The rules (page /regeln and the team's "Regeln" tab). printing: everything open, no jump links."""
     a = assumptions()
     years = core.stage_years()
     y_now = years[current or 0]
@@ -241,7 +242,7 @@ def build_rules(cfg: dict, current: int | None = None, team: dict | None = None)
     with ui.element("div").classes("ptz-insight w-full"):
         ui.markdown(
             tr("Ihr plant als Team den Strom für Deutschland bis 2045 – in **vier Stufen**. In jeder Stufe baut ihr neue Anlagen und entscheidet über alte Kraftwerke. Dann rechnet der Computer ein ganzes Jahr Stunde für Stunde durch. Punkte gibt es für drei Ziele: **⚡ immer genug Strom**, **🌿 Klimaschutz** (sauberer Strom und wenig CO₂) und **💶 möglichst günstig** – je bis zu 5 Punkte pro Stufe, insgesamt höchstens {0}.\n\n**Kurz gesagt:** Deckt den Bedarf zu jeder Stunde, macht den Strom sauber, achtet auf die Kosten – und plant Puffer für das ein, was ihr nicht vorhersehen könnt.", 15 * cfg['stages']))
-    toc = ui.row().classes("w-full gap-1 items-center")
+    toc = ui.row().classes("w-full gap-1 items-center ptz-noprint")
     secs = []
 
     def section(title: str, intro: str = ""):
@@ -266,10 +267,10 @@ def build_rules(cfg: dict, current: int | None = None, team: dict | None = None)
     section(tr("Euer Bildschirm"))
     screen = [("construction", tr("Bauen"), tr("Anlagen bauen und alte Kraftwerke behalten. Rechts „Dein Kraftwerkspark“: Liegt die gesicherte Leistung über der Spitzenlast?")),
               ("how_to_vote", tr("Einfluss"), tr("Einfluss-Token für Maßnahmen wie Wasserstoff oder Akzeptanz einsetzen.")),
-              ("insights", tr("Simulator"), tr("Probelauf eures Plans mit Diagramm.")),
+              ("insights", tr("Simulator"), tr("Probelauf eures Plans mit Diagramm. Knöpfe darunter springen zu den wichtigen Wochen; ein Klick auf eine „Warum?“-Zeile zeigt die passende Woche. Die Tabelle „Eure Testläufe“ listet alle Tests der Stufe – den Plan eines früheren Tests könnt ihr wiederherstellen.")),
               ("emoji_events", tr("Ergebnisse"), tr("Was im Jahr wirklich passiert ist – mit Punkten und Diagrammen.")),
               ("timeline", tr("Verlauf"), tr("Eure Punkte und Entscheidungen aller Stufen.")),
-              ("toll", tr("Kopfzeile"), tr("Bau-Token als Kästchen (gefüllt = verplant, orange = Kredit) und eure Punkte."))]
+              ("toll", tr("Kopfzeile"), tr("Bau-Token als Kästchen (gefüllt = verplant, orange = Kredit) und eure Punkte. Das Geräte-Symbol verbindet ein weiteres Gerät mit eurem Team (QR-Code oder Team-Code)."))]
     with ui.grid().classes("w-full gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"):
         for icon, title, txt in screen:
             with ui.row().classes("ptz-card p-2 gap-2 no-wrap items-start"):
@@ -371,7 +372,7 @@ def build_rules(cfg: dict, current: int | None = None, team: dict | None = None)
 
     # ------------------------------------------------------------------ 10 model
     section(tr("Wie rechnet das Modell?"))
-    with ui.expansion(tr("Für Interessierte anzeigen"), icon="calculate").classes("w-full ptz-card"):
+    with ui.expansion(tr("Für Interessierte anzeigen"), icon="calculate", value=printing).classes("w-full ptz-card"):
         _bullets([
             tr("Deutschland als ein Netz ohne Engpässe, alle **8.760 Stunden** eines Jahres. Die Nachbarländer sind vereinfacht als ein Markt abgebildet, mit ihrem eigenen Wetter und Verbrauch, einem Speicher (Wasserkraft in Norwegen und den Alpen) und einer festen Abnahme für deutschen Überschuss."),
             tr("In jeder Stunde laufen die **günstigsten** Anlagen zuerst. Speicher laden bei Überschuss und liefern bei Knappheit. Das Modell kennt das ganze Jahr im Voraus."),

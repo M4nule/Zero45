@@ -202,8 +202,10 @@ class Runtime:
             prev = {"points": old["eval"]["points"], "eur": old["eval"]["cost"]["eur_per_mwh"],
                     "co2": old["summary"]["co2_mt"], "share": old["summary"]["clean_share"],
                     "lole": old["summary"]["lole_hours"], "time": old["time"]}
+        now = time.time()
+        entry = core.log_simulation(st, tid, snap["teams"][tid]["draft"], summary, ev, now)
         self.sim[tid] = {"summary": summary, "dispatch": disp, "eval": ev, "stage": st["stage"],
-                         "cap": core.portfolio(snap, tid), "time": time.time(), "prev": prev, "plan": plan}
+                         "cap": core.portfolio(snap, tid), "time": now, "prev": prev, "plan": plan, "no": entry["no"]}
         self.touch()
         return None
 

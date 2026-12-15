@@ -74,7 +74,7 @@ def test_join_can_be_closed():
 
 
 def test_wrong_pins_are_slowed_down():
-    from ptz.server import app
+    from ptz.server import security as app
     req = SimpleNamespace(client=SimpleNamespace(host="192.168.43.99"))
     other = SimpleNamespace(client=SimpleNamespace(host="192.168.43.98"))
     app.FAILED_PINS.clear()
@@ -87,7 +87,7 @@ def test_wrong_pins_are_slowed_down():
 
 
 def test_wrong_host_passwords_are_limited():
-    from ptz.server import app
+    from ptz.server import security as app
     dev = [SimpleNamespace(client=SimpleNamespace(host=f"192.168.43.{i}")) for i in range(10, 20)]
     laptop = SimpleNamespace(client=SimpleNamespace(host="127.0.0.1"))
     app.FAILED_LOGINS.clear()

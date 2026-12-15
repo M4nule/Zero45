@@ -1,14 +1,26 @@
 # SPDX-FileCopyrightText: 2026 Manuel Lerschmacher
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Shared look & feel: number formatting, technology colours/icons/texts, CSS."""
+"""Shared look & feel (no page elements): names and icons used on several pages, number formatting, technology
+colours/icons/texts, CSS."""
 from __future__ import annotations
 
 import qrcode
 import qrcode.image.svg
 
-from ptz.i18n import TDict, num, tr
+from ptz.i18n import TDict, TList, num, tr
 
 SEP = " | "
+
+# --------------------------------------------------------------------------- names shown on several pages
+STAGE_LABELS = TList(["Jetzt–2030", "2031–2035", "2036–2040", "2041–2045"])
+PHASE_DE = TDict({"lobby": "Warten auf Start", "build": "Bauphase", "resolving": "Wird berechnet …",
+                  "results": "Ergebnisse", "finished": "Spiel beendet"})
+COST_LABEL = "Erzeugungs- und Speicherkosten"     # what "€/MWh" means in the game (translate with tr() when shown)
+COST_NOTE = "ohne Netze, Umlagen, Steuern"
+EVENT_ICONS = {"storm": "thunderstorm", "dunkelflaute": "dark_mode", "heat": "thermostat"}
+WEATHER_ICONS = {"normal": "wb_sunny", "hard": "cloud", "extreme": "ac_unit"}
+INFLUENCE_ICONS = {"resilience": "shield", "innovation": "rocket_launch", "h2_demo": "science", "social": "groups",
+                   "h2_grid": "hub", "grid_eu": "public", "flex": "electric_car"}
 
 
 def qr_svg(url: str) -> str:

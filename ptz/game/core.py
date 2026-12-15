@@ -198,6 +198,7 @@ def reset_draft(game: dict, tid: str):
     team["draft"] = {"build": {t: 0 for t in NEW_TECHS}, "keep": keep, "convert_mw": 0.0, "borrow": 0,
                      "influence_bought": 0, "influence_new": []}
     team["sims_used"] = 0
+    team["sim_log"] = []          # the simulator tests of this stage: plan + key figures (restore an earlier plan)
     team["submitted"] = False
     team["ready"] = False
     team["status"] = "bearbeitet"
@@ -761,7 +762,54 @@ def engine_args(game: dict, tid: str, luck: dict | None = None) -> dict:
 
 def plan_signature(game: dict, tid: str) -> str:
     """The team's plan for this stage as text: equal signatures = same plan (simulator: is the result still current?)."""
-    return json.dumps(game["teams"][tid]["draft"], sort_keys=True)
+    return draft_signature(game["teams"][tid]["draft"])
+
+
+def draft_signature(draft: dict) -> str:
+    return json.dumps(draft, sort_keys=True)
+
+
+def log_simulation(game: dict, tid: str, draft: dict, summary: dict, ev: dict, at: float) -> dict:
+    """Remember a simulator test of this stage: the plan that was tested and its key figures."""
+    team = game["teams"][tid]
+    log = team.setdefault("sim_log", [])
+    entry = {"no": len(log) + 1, "time": at, "plan": copy.deepcopy(draft),
+             "points": int(sum(ev["points"].values())), "lole": summary["lole_hours"], "co2": summary["co2_mt"],
+             "share": summary["clean_share"], "eur": ev["cost"]["eur_per_mwh"]}
+    log.append(entry)
+    return entry
+
+
+def best_simulation(game: dict, tid: str) -> int | None:
+    """Number of the best test of this stage: most points, then least CO₂, then lowest costs."""
+    log = game["teams"][tid].get("sim_log") or []
+    if not log:
+        return None
+    return min(log, key=lambda e: (-e["points"], e["co2"], e["eur"]))["no"]
+
+
+def simulation_for_plan(game: dict, tid: str) -> int | None:
+    """Number of the test whose plan is the current plan (the latest one if several), or None."""
+    sig = plan_signature(game, tid)
+    hits = [e["no"] for e in game["teams"][tid].get("sim_log") or [] if draft_signature(e["plan"]) == sig]
+    return hits[-1] if hits else None
+
+
+def restore_simulation(game: dict, tid: str, no: int) -> str | None:
+    """Put back the plan of simulator test `no` of this stage. Influence tokens bought with build tokens belong to the
+    plan: the team's token count follows the restored plan."""
+    if not editable(game, tid):
+        return tr("Die Bauphase ist geschlossen.")
+    team = game["teams"][tid]
+    entry = next((e for e in team.get("sim_log") or [] if e["no"] == no), None)
+    if entry is None:
+        return tr("Diesen Test gibt es nicht mehr.")
+    plan = copy.deepcopy(entry["plan"])
+    if any(k in team["influence_used"] for k in plan["influence_new"]):   # cannot happen within a stage; be safe
+        return tr("Dieser Plan passt nicht mehr zum Spielstand.")
+    team["influence_tokens"] += plan["influence_bought"] - team["draft"]["influence_bought"]
+    team["draft"] = plan
+    return None
 
 
 # short team code for another device, typed on the join page: no characters that are easily mixed up (0/O, 1/I)

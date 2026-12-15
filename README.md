@@ -5,7 +5,7 @@
 A planning game for groups: in four stages, teams build an electricity system for Germany that is
 **reliable**, **climate-neutral** and **affordable**. Each stage is simulated with a real
 electricity market model (PyPSA + HiGHS) for all 8,760 hours of a year. The game runs in German or English –
-chosen per browser (see "Language" below). It runs on one laptop in the room, without internet.
+set per game, switchable per browser (see "Language" below). It runs on one laptop in the room, without internet.
 
 The game idea is based on **“Path to Zero”** by Jesse D. Jenkins and the Princeton ZERO Lab. Zero45 is an
 independent, unofficial adaptation with its own model and German data; it is not affiliated with or endorsed by
@@ -15,7 +15,8 @@ Princeton University (see [Credits](#credits)).
 > and the [Disclaimer](#disclaimer). Free software under the [GPL-2.0-or-later](#license).
 
 **Documents** (in [`docs/`](docs/), German and English): rules, quick reference, background for the game master,
-cheat sheet for the game master.
+cheat sheet for the game master. They are generated from editable sources in `docs/src/` – see
+[For developers](#for-developers).
 
 ---
 
@@ -71,7 +72,8 @@ only), or allow the scripts in the game folder once with `Unblock-File .\*.ps1`.
 memory (up to ~1.2 GB per process; the window shows e.g. "Simulation processes: 2 (3.4 of 16 GB free …)"). With 12 GB of
 memory and 3 cores or more there are at least 2. To force more: `.\start_spiel.ps1 -Workers 3` – if memory then runs
 short, Windows swaps to disk and it gets slower, but nothing is lost. The game server itself runs in addition to these
-processes. If the port is taken, the game automatically uses the next free one and shows it.
+processes. The **System check** on the game master page measures how long a stage takes on this computer. If the port
+is taken, the game automatically uses the next free one and shows it.
 
 **Game master:** in network mode the game master page `/host` opens automatically in the browser of the game
 master's computer (projector laptop) and only works there – phones in the Wi-Fi are refused. The default password is
@@ -80,6 +82,8 @@ master's computer (projector laptop) and only works there – phones in the Wi-F
 To run the game master page from another device: `-HostRemote` / `--host-remote` – only with your own password (the
 game does not start with the default password then). The password then travels unencrypted through the network, so
 use it only for the game. A login is valid until the server stops; after a restart the game master logs in again.
+Wrong passwords from other devices are slowed down: after 5 per device or 20 across all devices within 10 minutes,
+further logins are refused until the oldest attempts are 10 minutes old (the game laptop itself is never locked out).
 
 At start-up the window shows the network and the addresses, e.g.:
 ```
@@ -96,9 +100,12 @@ Teams cannot connect?  See "Network and security" in the README.
 The teams scan the QR code on the game master page or open the `/join` address.
 
 ### Language: German or English
-At the bottom left of every page, the **EN / DE** button switches the language – per browser, without internet. The
-choice is remembered (also after reloading or in the next stage). German and English teams can play in the same
-game; numbers and scoring are identical. The game master (host page) has its own choice.
+**Language of the game** (game settings, "Game flow"): the language that team pages, the join page, the projector
+view and the game master page of this game start in. It is preset to the language the game master page is showing;
+presets store it too. At the bottom left of every page, the **EN / DE** button switches the language – per browser,
+without internet. That choice is remembered (also after reloading or in the next stage) and wins over the game's
+language. German and English teams can play in the same game; numbers and scoring are identical. Pages without a game
+(start page, game master login) start in German.
 
 ---
 
@@ -107,14 +114,22 @@ game; numbers and scoring are identical. The game master (host page) has its own
 1. The game master page `/host` opens on the projector computer; the **game master** logs in and sets timer, simulations
    per stage, budget, chance etc. in the **settings window** (can be saved as a preset) → "Create game".
    Two ready-made presets come with the game: **Workshop 90 min (round 1)** (build phases 20 / 9 / 6 / 6 minutes,
-   max. 12 teams) and **Round 2 / experienced groups** (8 / 5 / 5 / 5 minutes, same rules and targets, as a new game).
+   max. 12 teams) and **Round 2 / experienced groups** (8 / 5 / 5 / 5 minutes, same rules and targets, as a new game);
+   both give each team 5 simulator runs per stage (standard: 3).
    **System check** (on this page and during the game) runs a demanding stage-4 calculation in every solver process at
    once and estimates how long a stage takes for the current and the maximum number of teams.
+   **Facilitation notes:** during the game the game master page shows a box "Facilitation: stage … · phase" with what
+   to say in this phase, what to watch for (typical mistakes) and live hints from the teams' plans – e.g. which teams
+   have not tested yet or still have many build tokens, whose firm capacity is below the peak load or whose hydrogen
+   chain is incomplete; after the calculation the best stage, supply gaps, highest CO₂ and the cheapest team. It can be
+   collapsed and is never shown in the projector view.
 2. The lobby shows a **QR code and PIN**. Teams scan with their phone or open `/join`, enter
    the PIN and a team name.
 3. **Start stage** → build phase with timer. Teams spend build tokens, decide on existing
    power plants, use influence tokens and test with the **dispatch simulator**
-   (normal weather year, limited number of attempts). On the right, "Your power plant fleet" shows the firm
+   (normal weather year, limited number of attempts; the table "Your tests" lists every test of the stage with points
+   and key figures, the best one marked with ★, and "Restore" puts back the plan of an earlier test without using a
+   simulation). On the right, "Your power plant fleet" shows the firm
    capacity: buffer with power plants only (grey), plus two traffic lights: with storage & flex (green from +10 %)
    and with storage, flex & interconnectors (green from +30 %). Details behind the info button. Gas turbines
    converted to hydrogen only count as firm as far as imports and a full storage can supply them for two
@@ -143,8 +158,11 @@ game; numbers and scoring are identical. The game master (host page) has its own
    **Recalculate failed teams** – with the same events as for everyone else. Without it, these teams get no points for
    the stage. A single calculation stops after 10 minutes at the latest.
 5. **Results**: ranking, points per category, electricity mix and fleet comparison on the projector; every
-   team sees its details with a chart and jump marks (dark doldrums, supply gap …) and a
-   💡 tip: what cost the most points (e.g. the largest CO₂ source) and what changes in the next stage.
+   team sees its details with a chart and a 💡 tip: what cost the most points (e.g. the largest CO₂ source) and what
+   changes in the next stage. The buttons under the chart (also in the simulator) jump to the important weeks –
+   largest supply gap, disaster, dark doldrums, least wind, peak load, most fossil generation and others – each with
+   its date and key figure; buttons that show the same week are merged. Clicking a "Why?" line under the points shows
+   the matching week.
 6. Next stage – 4 stages in total: NOW–2030, 2031–2035, 2036–2040, 2041–2045.
 7. **Debrief** (end of the game, projector view and game master page): one line per team over the stages for CO₂,
    cost and hours with supply gaps (dashed: the value for 5 points), a table of key decisions (what each team built,
@@ -159,9 +177,9 @@ devices join the same team – e.g. one for building, one for the simulator. All
 changes appear on the other devices after about a second. If a phone fails, the game master shows the link for that team
 via the devices icon in the team list (not on the projector: whoever has the link or code plays for the team). This also
 works when joining is closed. If a link or code got into the wrong hands, **Create new link and code** in the same
-dialog signs out all of that team's devices; they get back in only with the new code (the team's plan is kept). The team list shows how many devices each team has open right now (hover for their
-addresses) – more devices than team members may mean a link was passed on. The maximum number of teams can be changed
-during the game.
+dialog signs out all of that team's devices; they get back in only with the new code (the team's plan is kept). The
+team list shows how many devices each team has open right now (hover for their addresses) – more devices than team
+members may mean a link was passed on. The maximum number of teams can be changed during the game.
 
 ### Points (0–5 per category and stage, max. 60)
 - **Security of supply:** hours with a supply gap (5 points at ≤ 3 h/year – the usual
@@ -333,12 +351,13 @@ next time.
 
 **3. During the game:** when all teams have joined, click **Close joining** on the game master page – then nobody else
 can join (teams already in keep playing; you can reopen it). Hovering over a team name shows the address of its
-device; remove unknown teams with the bin icon. Wrong PINs are slowed down (10 per minute and device).
+device; remove unknown teams with the bin icon. Wrong PINs and team codes are slowed down (together 10 per minute and
+device).
 
 **4. After the game:** Ctrl+C in the game window – the firewall rule disappears with it. Switch off the hotspot. The
 folder `games/` keeps the game states with the team names (for the ranking after a restart): save or delete them after
-the workshop – on the game master's "New game" page with **Delete finished games**. Game states unchanged for 30 days
-are deleted automatically when the game starts (other period: environment variable `PTZ_KEEP_DAYS`, `0` = never).
+the workshop – on the game master's "New game" page with **Delete finished games**, or the bin icon next to a running
+game (test games, games stopped halfway). Game states unchanged for 30 days are deleted automatically when the game starts (other period: environment variable `PTZ_KEEP_DAYS`, `0` = never).
 
 **Recommended once on Windows if people you do not know are in the network** (PowerShell as administrator; may stay
 like this): turn off the old name lookups LLMNR and NetBIOS. Through them, other devices in the network can obtain
@@ -417,18 +436,30 @@ ptz/config/      Assumptions with sources (assumptions.yaml), game parameters (g
 ptz/data/        Data pipeline (build_inputs.py) and processed data
 ptz/engine/      PyPSA model (model.py): dispatch, imports/exports, key figures
 ptz/game/        Game rules, chance, ageing, points (core.py); runner.py (simulation, hints)
-ptz/server/      Web interface (NiceGUI): app.py (start, pages), runtime.py (game states,
-                 parallel simulation), host.py, player.py, rules.py (/regeln), charts.py, theme.py,
-                 netsetup.py (network mode: choice of network, warnings, firewall)
+ptz/server/      Web interface (NiceGUI): app.py (pages), cli.py (start), runtime.py (game states,
+                 parallel simulation), player/ (team page, one module per tab), host.py (game master),
+                 settings.py (new game, presets), facilitator.py (notes for the game master), projector.py,
+                 standings.py, replay.py, rules.py (/regeln), widgets.py, charts.py, theme.py, security.py,
+                 netsetup.py (network mode)
 firewall.ps1     Windows firewall rule for the game port (run by the start script, or by hand)
 ptz/i18n.py      Language switch: tr("German text {0}", value) translates at display time; English in i18n_en.py
                  (key = original German text). New text → add it to i18n_en.py; tests/test_i18n.py
                  reports missing translations.
 ptz/calibration/ Bots for calibration
-tests/           uv run --frozen pytest   (test_network.py, test_resolution.py: network mode, recalculation)
+docs/            PDFs for the game day; sources in docs/src/ (see below)
+tests/           uv run --frozen pytest   (test_pages.py: simulated users on the real pages;
+                 test_network.py, test_resolution.py: network mode, recalculation)
 ```
+How the parts work together (layers, how pages stay up to date, rules of thumb): [ARCHITECTURE.md](ARCHITECTURE.md).
 Code comments, console output, setup and network scripts are in English; the web interface switches between German and English. The German texts in `tr("…")` and in the label tables are the translation keys and must not be translated.
 The Python package is called `ptz` for historical reasons (working title of the project).
+
+**Documents (PDFs):** do not edit the PDFs in `docs/` – edit the sources in `docs/src/` (Markdown, one file per
+language: `kurzanleitung`, `spickzettel`, `hintergrund`; layout in `style.css`) and rebuild with
+`uv run --frozen python docs/build_docs.py` (optionally a part of the name, e.g. `… build_docs.py spickzettel`). Numbers
+such as thresholds, tokens and technology costs are filled in from the game's settings (`{{ … }}` placeholders), so
+the documents follow changes to `game_default.yaml`. The rules PDF is the game's own rules page printed (`/regeln`).
+Printing needs Microsoft Edge or Google Chrome (another browser: environment variable `PTZ_BROWSER`).
 
 ### Updating dependencies (security fixes)
 `uv.lock` pins every package version, so a later installation gets exactly the same versions – also when newer

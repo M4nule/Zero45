@@ -228,20 +228,22 @@ def test_join_rules(game):
 
 
 def test_server_helpers():
-    from ptz.server.host import csv_cell, safe_preset_name
+    from ptz.server.host import csv_cell
+    from ptz.server.settings import safe_preset_name
     assert "/" not in safe_preset_name("../../evil") and "." not in safe_preset_name("../../evil")
     assert csv_cell("=HYPERLINK(1)").startswith("'") and csv_cell(3) == 3
 
 
 def test_host_only_on_this_computer():
     from types import SimpleNamespace as NS
-    from ptz.server import app as srv
+    from ptz.server import security
+    from ptz.server.options import ARGS
     req = lambda ip: NS(client=NS(host=ip))
-    srv.ARGS.update(local=False, host_remote=False)
-    assert srv.host_allowed(req("127.0.0.1")) and not srv.host_allowed(req("192.168.1.50"))
-    srv.ARGS["host_remote"] = True
-    assert srv.host_allowed(req("192.168.1.50"))
-    srv.ARGS["host_remote"] = False
+    ARGS.update(local=False, host_remote=False)
+    assert security.host_allowed(req("127.0.0.1")) and not security.host_allowed(req("192.168.1.50"))
+    ARGS["host_remote"] = True
+    assert security.host_allowed(req("192.168.1.50"))
+    ARGS["host_remote"] = False
 
 
 def test_team_names_cleaned():
@@ -426,10 +428,10 @@ def test_thresholds_need_exactly_five_values():
                      ("clean_thresholds", cfg["clean_thresholds"][:2]),
                      ("lole_thresholds", [3, 10, 25, 50, float("nan")]), ("lole_thresholds", [3, 10, 25, 50, float("inf")])):
         assert not core.thresholds_ok({**cfg, key: bad}), key
-    from ptz.server import host
-    assert host._parse_list("3, 10, 25, 50, 100")[0] == [3, 10, 25, 50, 100]
+    from ptz.server import settings
+    assert settings._parse_list("3, 10, 25, 50, 100")[0] == [3, 10, 25, 50, 100]
     for text in ("3, 10", "3, 10, 25, 50, nan", "inf, 1, 2, 3, 4", "a, b, c, d, e", "1, 2, 3, 4, 5, 6"):
-        assert host._parse_list(text)[0] is None, text
+        assert settings._parse_list(text)[0] is None, text
 
 
 def test_simulator_snapshot_keeps_the_plan_of_the_click(game):
@@ -551,15 +553,15 @@ def test_reset_team_access():
 
 def test_builtin_presets_are_valid():
     import yaml
-    from ptz.server import host
-    found = host.builtin_presets()
-    assert {k.split(":", 1)[1] for k in found} == set(host.BUILTIN_LABELS)
+    from ptz.server import settings
+    found = settings.builtin_presets()
+    assert {k.split(":", 1)[1] for k in found} == set(settings.BUILTIN_LABELS)
     for p in found.values():
         part = yaml.safe_load(p.read_text(encoding="utf-8"))
         cfg = {**core.default_config(), **part}
         assert set(part) <= set(core.default_config()), part
         assert core.thresholds_ok(cfg) and len(cfg["timer_minutes"]) == cfg["stages"]
-    assert host.preset_options()["builtin:1_workshop_90"] == "Workshop 90 Min. (1. Runde)"
+    assert settings.preset_options()["builtin:1_workshop_90"] == "Workshop 90 Min. (1. Runde)"
 
 
 def _disp(hours=8760, gaps=()):
@@ -593,11 +595,82 @@ def test_replay_week_choice():
 
 
 def test_replay_default_teams():
-    from ptz.server import projector
+    from ptz.server import replay
     rows = [(f"t{i}", f"T{i}", _disp(gaps=[(100, 5.0)] if i in (2, 4) else [])) for i in range(6)]
     data = {"start": 0, "rows": rows}
     # first and last place, then the teams short of power in that week, in ranking order
-    assert projector.default_replay_teams(data) == ["t0", "t2", "t4", "t5"]
-    assert projector.default_replay_teams({"start": 0, "rows": rows[:3]}) == ["t0", "t1", "t2"]
-    ticker, clock = projector.replay_ticker(data, ["t0", "t2"])
+    assert replay.default_replay_teams(data) == ["t0", "t2", "t4", "t5"]
+    assert replay.default_replay_teams({"start": 0, "rows": rows[:3]}) == ["t0", "t1", "t2"]
+    ticker, clock = replay.replay_ticker(data, ["t0", "t2"])
     assert len(ticker) == len(clock) == 169 and "T2" in ticker[100] and "T2 1 h" in ticker[168]
+
+
+def test_week_buttons_merge_and_order():
+    from ptz.game import runner
+    d = _disp(gaps=[(8400, 5.0)])
+    d["demand"] = 60.0
+    d.loc[8380:8420, "demand"] = 90.0            # peak in the same week as the gap
+    d.loc[8350:8450, "onwind"] = 0.0             # and the dark doldrums
+    for c in ("ror", "curtailment", "battery_discharge", "reserve", "coal", "gas", "gas_new", "other_fossil",
+              "h2_turbine", "gas_new_h2"):
+        d[c] = 0.0
+    d.loc[100:200, "curtailment"] = 3.0
+    weeks = runner.week_shortcuts(d, None)
+    labels = [w["label"] for w in weeks]
+    assert labels[0].startswith("Größte Versorgungslücke")           # problems first
+    assert all(w["label"].count(" / ") <= 1 for w in weeks)          # at most two names per button
+    starts = [w["start"] for w in weeks]
+    assert all(abs(a - b) >= runner.MERGE_HOURS for i, a in enumerate(starts) for b in starts[i + 1:])
+    assert not any("Sonne" in w["label"] and "Meiste" in w["label"] for w in weeks)   # "Most sun" is gone
+    assert any(w["label"] == "Meiste Abregelung" for w in weeks)
+    assert all(w["note"].startswith("ab ") for w in weeks)
+
+
+def test_facilitator_notes_and_hints():
+    from ptz.server import facilitator
+    g = core.new_game()
+    say, watch = facilitator.notes(g["cfg"], "lobby", 0)
+    assert say and not watch
+    for s in range(4):
+        say, watch = facilitator.notes(g["cfg"], "build", s)
+        assert say and watch
+    a, _ = core.add_team(g, "A")
+    core.add_team(g, "B")
+    core.start_stage(g)
+    hints = facilitator.live_hints(g)
+    assert any(h.startswith("Noch nicht simuliert: A, B") for h in hints)
+    assert any(h.startswith("Noch viele Bau-Token übrig") for h in hints)
+    g["teams"][a]["ready"] = True                                  # ready teams are left out
+    assert any(h == "Noch nicht simuliert: B" for h in facilitator.live_hints(g))
+
+
+def test_simulation_log_and_restore():
+    g = core.new_game()
+    tid, _ = core.add_team(g, "A")
+    core.start_stage(g)
+    team = g["teams"][tid]
+    summary = {"lole_hours": 2.0, "co2_mt": 60.0, "clean_share": 75.0}
+
+    def ev(points, eur=60.0):
+        return {"points": {"supply": points, "climate": 0, "cost": 0}, "cost": {"eur_per_mwh": eur}}
+    core.change_build(g, tid, "onwind", 2)
+    core.log_simulation(g, tid, team["draft"], summary, ev(9), 1.0)
+    first = core.plan_signature(g, tid)
+    tokens_before = team["influence_tokens"]
+    core.change_build(g, tid, "onwind", -2)
+    core.buy_influence(g, tid, +1)                      # costs build tokens, adds an influence token
+    core.log_simulation(g, tid, team["draft"], {**summary, "co2_mt": 50.0}, ev(9), 2.0)
+    assert team["influence_tokens"] == tokens_before + 1
+    assert core.best_simulation(g, tid) == 2            # same points, less CO2
+    assert core.simulation_for_plan(g, tid) == 2
+
+    assert core.restore_simulation(g, tid, 1) is None
+    assert core.plan_signature(g, tid) == first and core.simulation_for_plan(g, tid) == 1
+    assert team["influence_tokens"] == tokens_before    # the bought token belongs to plan 2
+    assert core.restore_simulation(g, tid, 7)           # unknown test: error text
+
+    core.close_stage(g)                                 # closed: no restoring
+    assert core.restore_simulation(g, tid, 2)
+    core.finish_resolution(g)
+    core.start_stage(g)
+    assert team["sim_log"] == []                        # a new stage starts without tests

@@ -4,3 +4,4 @@
 # game_default.yaml.
 timer_minutes: [8, 5, 5, 5]
 max_teams: 12
+simulations_per_stage: 5                 # test runs in the simulator per team and stage (default 3)

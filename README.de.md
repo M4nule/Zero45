@@ -5,7 +5,7 @@
 Ein Planspiel für Gruppen: Teams bauen in vier Stufen ein Stromsystem für Deutschland, das
 **zuverlässig**, **klimaneutral** und **bezahlbar** ist. Jede Stufe wird mit einem echten
 Strommarktmodell (PyPSA + HiGHS) für alle 8.760 Stunden eines Jahres simuliert. Das Spiel läuft auf Deutsch oder
-Englisch – wählbar pro Browser (siehe „Sprache“ unten) – auf einem Laptop im Raum, ohne Internet.
+Englisch – festgelegt pro Spiel, umschaltbar pro Browser (siehe „Sprache“ unten) – auf einem Laptop im Raum, ohne Internet.
 
 Die Spielidee stammt von **„Path to Zero“** von Jesse D. Jenkins und dem Princeton ZERO Lab. Zero45 ist eine
 unabhängige, inoffizielle Adaption mit eigenem Modell und deutschen Daten; sie ist nicht mit der Princeton
@@ -15,7 +15,8 @@ University verbunden oder von ihr unterstützt (siehe [Credits](#credits)).
 > und [Haftungsausschluss](#haftungsausschluss). Freie Software unter der [GPL-2.0-or-later](#lizenz).
 
 **Dokumente** (im Ordner [`docs/`](docs/), deutsch und englisch): Spielregeln, Kurzanleitung, Hintergrund für die
-Spielleitung, Spickzettel für die Spielleitung.
+Spielleitung, Spickzettel für die Spielleitung. Sie werden aus bearbeitbaren Quellen in `docs/src/` erzeugt – siehe
+[Für Entwickler](#für-entwickler).
 
 ---
 
@@ -70,8 +71,9 @@ für heruntergeladene Dateien), wie beim Setup starten: `powershell -ExecutionPo
 **Rechenprozesse:** Die Zahl gleichzeitiger Berechnungen wird beim Start aus Kernen und freiem Arbeitsspeicher
 bestimmt (je Prozess bis ~1,2 GB; das Fenster zeigt z. B. „Simulation processes: 2 (3.4 of 16 GB free …)“). Ab 12 GB
 Arbeitsspeicher und 3 Kernen sind es mindestens 2. Mehr erzwingen: `.\start_spiel.ps1 -Workers 3` – reicht der
-Speicher dann nicht, lagert Windows aus und es wird langsamer, aber nichts geht verloren.
-Ist der Port belegt, nimmt das Spiel automatisch den nächsten freien und zeigt ihn an.
+Speicher dann nicht, lagert Windows aus und es wird langsamer, aber nichts geht verloren. Der Spielserver selbst läuft
+zusätzlich zu diesen Prozessen. Der **Systemcheck** auf der Spielleitungs-Seite misst, wie lange eine Stufe auf diesem
+Rechner dauert. Ist der Port belegt, nimmt das Spiel automatisch den nächsten freien und zeigt ihn an.
 
 **Spielleitung:** Im Netzwerk-Modus öffnet sich die Spielleitungs-Seite `/host` automatisch im Browser des
 Spielleitungs-Rechners (Beamer-Laptop) und funktioniert nur dort – Handys im WLAN werden abgewiesen. Das
@@ -80,7 +82,9 @@ Standard-Passwort ist `energiewende`. Ein eigenes: vor dem Start `$env:PTZ_PASSW
 Soll die Spielleitung von einem anderen Gerät aus laufen: `-HostRemote` / `--host-remote` – nur mit eigenem Passwort
 (mit dem Standard-Passwort startet das Spiel dann nicht). Das Passwort geht dann unverschlüsselt durchs Netz, also nur
 für das Spiel verwenden. Eine Anmeldung gilt, bis der Server endet; nach einem Neustart meldet sich die Spielleitung
-neu an.
+neu an. Falsche Passwörter von anderen Geräten werden gebremst: Nach 5 je Gerät oder 20 über alle Geräte innerhalb von
+10 Minuten werden weitere Anmeldungen abgelehnt, bis die ältesten Versuche 10 Minuten alt sind (der Spiel-Laptop selbst
+wird nie ausgesperrt).
 
 Beim Start zeigt das Fenster das Netz und die Adressen an (Startfenster und Setup sind auf Englisch), z. B.:
 ```
@@ -97,9 +101,12 @@ Teams cannot connect?  See "Network and security" in the README.
 Die Teams scannen den QR-Code auf der Spielleitungs-Seite oder öffnen die `/join`-Adresse.
 
 ### Sprache: Deutsch oder Englisch
-Unten links auf jeder Seite schaltet der Knopf **EN / DE** die Sprache um – pro Browser, ohne Internet. Die Wahl
-bleibt gespeichert (auch nach Neuladen oder in der nächsten Stufe). Deutsche und englische Teams können im selben
-Spiel spielen; Zahlen und Wertung sind identisch. Die Spielleitung (Host-Seite) hat ihre eigene Wahl.
+**Sprache des Spiels** (Spiel-Einstellungen, „Ablauf“): In dieser Sprache starten Team-Seiten, Beitreten,
+Beamer-Ansicht und Spielleitungs-Seite dieses Spiels. Vorausgewählt ist die Sprache, die die Spielleitungs-Seite gerade
+zeigt; Vorlagen speichern sie mit. Unten links auf jeder Seite schaltet der Knopf **EN / DE** die Sprache um – pro
+Browser, ohne Internet. Diese Wahl bleibt gespeichert (auch nach Neuladen oder in der nächsten Stufe) und hat Vorrang
+vor der Sprache des Spiels. Deutsche und englische Teams können im selben Spiel spielen; Zahlen und Wertung sind
+identisch. Seiten ohne Spiel (Startseite, Anmeldung der Spielleitung) starten auf Deutsch.
 
 ---
 
@@ -109,14 +116,23 @@ Spiel spielen; Zahlen und Wertung sind identisch. Die Spielleitung (Host-Seite) 
    **Einstellungsfenster** Timer, Simulationen pro Stufe, Budget, Zufall usw. ein
    (als Vorlage speicherbar) → „Spiel erstellen“.
    Zwei fertige Vorlagen sind dabei: **Workshop 90 Min. (1. Runde)** (Bauphasen 20 / 9 / 6 / 6 Minuten, höchstens
-   12 Teams) und **2. Runde / erfahrene Gruppen** (8 / 5 / 5 / 5 Minuten, gleiche Regeln und Ziele, als neues Spiel).
+   12 Teams) und **2. Runde / erfahrene Gruppen** (8 / 5 / 5 / 5 Minuten, gleiche Regeln und Ziele, als neues Spiel);
+   beide geben jedem Team 5 Simulator-Läufe pro Stufe (Standard: 3).
    **Systemcheck** (auf dieser Seite und während des Spiels) rechnet in jedem Rechenprozess gleichzeitig eine
    anspruchsvolle Stufe 4 und schätzt, wie lange eine Stufe für die aktuelle und die höchste Zahl an Teams dauert.
+   **Moderationshinweise:** Während des Spiels zeigt die Spielleitungs-Seite einen Kasten „Moderation: Stufe … · Phase“
+   mit Ansagen für diese Phase, worauf man achten sollte (typische Fehler) und Live-Hinweisen aus den Plänen der Teams –
+   z. B. welche Teams noch nicht getestet oder noch viele Bau-Token übrig haben, bei wem die gesicherte Leistung unter
+   der Spitzenlast liegt oder die Wasserstoff-Kette unvollständig ist; nach der Berechnung beste Stufe,
+   Versorgungslücken, höchster CO₂-Ausstoß und das günstigste Team. Er lässt sich einklappen und erscheint nie in der
+   Beamer-Ansicht.
 2. Die Lobby zeigt **QR-Code und PIN**. Teams scannen mit dem Handy oder öffnen `/join`, geben
    die PIN und einen Teamnamen ein.
 3. **Stufe starten** → Bauphase mit Timer. Teams setzen Bau-Token, entscheiden über bestehende
    Kraftwerke, setzen Einfluss-Token ein und testen mit dem **Dispatch-Simulator**
-   (normales Wetterjahr, begrenzte Anzahl Versuche). Rechts zeigt „Dein Kraftwerkspark“ die gesicherte
+   (normales Wetterjahr, begrenzte Anzahl Versuche; die Tabelle „Eure Testläufe“ listet alle Tests der Stufe mit
+   Punkten und Kennzahlen, der beste ist mit ★ markiert, und „Wiederherstellen“ setzt den Plan eines früheren Tests
+   zurück, ohne eine Simulation zu verbrauchen). Rechts zeigt „Dein Kraftwerkspark“ die gesicherte
    Leistung: Puffer nur mit Kraftwerken (grau), dazu zwei Ampeln: mit Speicher & Flex (grün ab +10 %)
    und mit Speicher, Flex & Leitungen (grün ab +30 %). Details hinter dem Info-Knopf. Auf Wasserstoff
    umgerüstete Gasturbinen zählen nur so weit als gesichert, wie Import und voller Speicher sie zwei
@@ -147,8 +163,11 @@ Spiel spielen; Zahlen und Wertung sind identisch. Die Spielleitung (Host-Seite) 
    **Fehlgeschlagene Teams neu berechnen** – mit denselben Ereignissen wie für alle anderen. Ohne Neuberechnung
    bekommen diese Teams für die Stufe keine Punkte. Eine einzelne Berechnung bricht spätestens nach 10 Minuten ab.
 5. **Ergebnisse**: Rangliste, Punkte je Kategorie, Strommix- und Kraftwerkspark-Vergleich auf dem Beamer; jedes
-   Team sieht seine Details mit Diagramm und Sprungmarken (Dunkelflaute, Versorgungslücke …) und einen
-   💡 Tipp: was am meisten Punkte gekostet hat (z. B. größte CO₂-Quelle) und was sich in der nächsten Stufe ändert.
+   Team sieht seine Details mit Diagramm und einen 💡 Tipp: was am meisten Punkte gekostet hat (z. B. größte
+   CO₂-Quelle) und was sich in der nächsten Stufe ändert. Die Knöpfe unter dem Diagramm (auch im Simulator) springen zu
+   den wichtigen Wochen – größte Versorgungslücke, Katastrophe, Dunkelflaute, wenigster Wind, Spitzenlast, meiste
+   fossile Erzeugung und weitere –, jeweils mit Datum und Kennzahl; Knöpfe für dieselbe Woche werden zusammengefasst.
+   Ein Klick auf eine „Warum?“-Zeile unter den Punkten zeigt die passende Woche.
 6. Nächste Stufe – insgesamt 4 Stufen: JETZT–2030, 2031–2035, 2036–2040, 2041–2045.
 7. **Auswertung** (Spielende, Beamer-Ansicht und Spielleitungs-Seite): je Team eine Linie über die Stufen für CO₂,
    Kosten und Stunden mit Stromlücke (gestrichelt: der Wert für 5 Punkte), eine Tabelle der wichtigsten Entscheidungen
@@ -163,15 +182,15 @@ QR-Code, einen Link und einen kurzen Team-Code (z. B. `K7M-4RP`, auf der Beitrit
 dem weitere Geräte demselben Team beitreten – z. B. eines fürs Bauen, eines für den Simulator. Alle Geräte sehen und
 ändern denselben Plan; Änderungen erscheinen auf den anderen Geräten nach etwa einer Sekunde. Fällt ein Handy aus, zeigt
 die Spielleitung den Link für das Team über das Geräte-Symbol in der Teamliste (nicht am Beamer zeigen: wer den Link
-oder Code hat, spielt für das Team mit). Das geht auch, wenn der Beitritt geschlossen ist. Ist ein Link oder Code in falsche Hände geraten, meldet **Neuen Link
-und Code erzeugen** im selben Fenster alle Geräte des Teams ab; sie kommen nur mit dem neuen Code wieder hinein (der Plan
-des Teams bleibt erhalten). Die Teamliste zeigt, wie
-viele Geräte jedes Team gerade offen hat (Mauszeiger darüber: ihre Adressen) – mehr Geräte als Teammitglieder können
-heißen, dass ein Link weitergegeben wurde. Die Höchstzahl der Teams lässt sich während des Spiels ändern.
+oder Code hat, spielt für das Team mit). Das geht auch, wenn der Beitritt geschlossen ist. Ist ein Link oder Code in
+falsche Hände geraten, meldet **Neuen Link und Code erzeugen** im selben Fenster alle Geräte des Teams ab; sie kommen
+nur mit dem neuen Code wieder hinein (der Plan des Teams bleibt erhalten). Die Teamliste zeigt, wie viele Geräte jedes
+Team gerade offen hat (Mauszeiger darüber: ihre Adressen) – mehr Geräte als Teammitglieder können heißen, dass ein
+Link weitergegeben wurde. Die Höchstzahl der Teams lässt sich während des Spiels ändern.
 
 ### Punkte (je Stufe 0–5 pro Kategorie, max. 60)
 - **Versorgungssicherheit:** Stunden mit Versorgungslücke (5 Punkte bei ≤ 3 h/Jahr – üblicher
-  Zuverlässigkeitsstandard in Nachbarländern).
+  Zuverlässigkeitsstandard in Deutschland und Nachbarländern).
 - **Klimaschutz:** zwei Bedingungen, es zählt der **schlechtere** Wert:
   1. **Anteil CO₂-frei** wie in der amtlichen Statistik (EEG-Ziel): CO₂-freie Erzeugung in Deutschland
      inkl. exportiertem Ökostrom, gemessen am Verbrauch; Importe zählen nicht, Abfall zur Hälfte
@@ -341,12 +360,12 @@ Eigener Hotspot oder Router: ein Passwort nur für das Spiel; danach abschalten 
 **3. Während des Spiels:** Wenn alle Teams angemeldet sind, auf der Spielleitungs-Seite **Beitritt schließen** klicken –
 dann kann niemand mehr beitreten (angemeldete Teams spielen weiter; wieder öffnen geht jederzeit). Fährt man mit der
 Maus über einen Teamnamen, erscheint die Adresse seines Geräts; unbekannte Teams mit dem Papierkorb entfernen. Falsche
-PINs werden gebremst (10 pro Minute und Gerät).
+PINs und Team-Codes werden gebremst (zusammen 10 pro Minute und Gerät).
 
 **4. Nach dem Spiel:** Strg+C im Spielfenster – die Firewall-Regel verschwindet damit. Hotspot ausschalten. Der Ordner
 `games/` behält die Spielstände mit den Teamnamen (für die Rangliste nach einem Neustart): nach dem Workshop sichern
-oder löschen – auf der Seite „Neues Spiel“ der Spielleitung mit **Beendete Spiele löschen**. Spielstände ohne Änderung
-seit 30 Tagen löscht das Spiel beim Start automatisch (andere Frist: Umgebungsvariable `PTZ_KEEP_DAYS`, `0` = nie).
+oder löschen – auf der Seite „Neues Spiel“ der Spielleitung mit **Beendete Spiele löschen** oder dem Papierkorb neben
+einem laufenden Spiel (Testspiele, abgebrochene Spiele). Spielstände ohne Änderung seit 30 Tagen löscht das Spiel beim Start automatisch (andere Frist: Umgebungsvariable `PTZ_KEEP_DAYS`, `0` = nie).
 
 **Einmal empfohlen unter Windows, wenn Unbekannte im Netz sind** (PowerShell als Administrator; darf dauerhaft so
 bleiben): die alten Namensabfragen LLMNR und NetBIOS abschalten. Über sie können andere Geräte im Netz den
@@ -426,18 +445,32 @@ ptz/config/      Annahmen mit Quellen (assumptions.yaml), Spielparameter (game_d
 ptz/data/        Datenpipeline (build_inputs.py) und verarbeitete Daten
 ptz/engine/      PyPSA-Modell (model.py): Dispatch, Import/Export, Kennzahlen
 ptz/game/        Spielregeln, Zufall, Alterung, Punkte (core.py); runner.py (Simulation, Hinweise)
-ptz/server/      Web-Oberfläche (NiceGUI): app.py (Start, Seiten), runtime.py (Spielstände,
-                 parallele Simulation), host.py, player.py, rules.py (/regeln), charts.py, theme.py,
-                 netsetup.py (Netzwerk-Modus: Netzwahl, Warnungen, Firewall)
+ptz/server/      Web-Oberfläche (NiceGUI): app.py (Seiten), cli.py (Start), runtime.py (Spielstände,
+                 parallele Simulation), player/ (Team-Seite, ein Modul je Reiter), host.py (Spielleitung),
+                 settings.py (neues Spiel, Vorlagen), facilitator.py (Hinweise für die Spielleitung), projector.py,
+                 standings.py, replay.py, rules.py (/regeln), widgets.py, charts.py, theme.py, security.py,
+                 netsetup.py (Netzwerk-Modus)
 firewall.ps1     Windows-Firewall-Regel für den Spielport (vom Startskript oder von Hand)
 ptz/i18n.py      Sprachumschaltung: tr("deutscher Text {0}", wert) übersetzt beim Anzeigen; Englisch in i18n_en.py
                  (Schlüssel = deutscher Originaltext). Neuer Text → in i18n_en.py ergänzen; tests/test_i18n.py
                  meldet fehlende Übersetzungen.
 ptz/calibration/ Bots zur Kalibrierung
-tests/           uv run --frozen pytest   (test_network.py, test_resolution.py: Netzwerk-Modus, Neuberechnung)
+docs/            PDFs für den Spieltag; Quellen in docs/src/ (siehe unten)
+tests/           uv run --frozen pytest   (test_pages.py: simulierte Nutzer auf den echten Seiten;
+                 test_network.py, test_resolution.py: Netzwerk-Modus, Neuberechnung)
 ```
+Wie die Teile zusammenspielen (Schichten, wie Seiten aktuell bleiben, Faustregeln; auf Englisch):
+[ARCHITECTURE.md](ARCHITECTURE.md).
 Code-Kommentare, Konsolenausgaben, Setup- und Netzwerk-Skripte sind englisch; die Web-Oberfläche schaltet zwischen Deutsch und Englisch um. Die deutschen Texte in `tr("…")` und in den Beschriftungstabellen sind die Schlüssel der Übersetzung und dürfen nicht übersetzt werden.
 Das Python-Paket heißt aus historischen Gründen `ptz` (Arbeitstitel des Projekts).
+
+**Dokumente (PDFs):** Nicht die PDFs in `docs/` bearbeiten, sondern die Quellen in `docs/src/` (Markdown, eine Datei je
+Sprache: `kurzanleitung`, `spickzettel`, `hintergrund`; Gestaltung in `style.css`) und neu erzeugen mit
+`uv run --frozen python docs/build_docs.py` (optional ein Teil des Namens, z. B. `… build_docs.py spickzettel`). Zahlen
+wie Schwellen, Token und Technologiekosten werden aus den Einstellungen des Spiels eingesetzt (Platzhalter `{{ … }}`),
+die Dokumente folgen also Änderungen an `game_default.yaml`. Das Regel-PDF ist die gedruckte Regelseite des Spiels
+(`/regeln`). Zum Drucken wird Microsoft Edge oder Google Chrome gebraucht (anderer Browser: Umgebungsvariable
+`PTZ_BROWSER`).
 
 ### Pakete aktualisieren (Sicherheitsupdates)
 `uv.lock` legt jede Paketversion fest. Eine spätere Installation bekommt daher genau dieselben Versionen – auch wenn es
