@@ -374,8 +374,9 @@ bleiben): die alten Namensabfragen LLMNR und NetBIOS abschalten. Über sie könn
 Passwort-Hash der Windows-Anmeldung abgreifen. Gilt für alle Netzwerkadapter; alte Dateifreigaben, die nur über
 ihren Namen gefunden werden, brauchen danach eventuell ihre IP-Adresse.
 ```powershell
-New-Item "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient" -Force | Out-Null
-Set-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient" -Name EnableMulticast -Value 0 -Type DWord
+$k = "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient"
+if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }   # -Force bei vorhandenem Schlüssel löscht dessen andere Werte
+Set-ItemProperty $k -Name EnableMulticast -Value 0 -Type DWord
 Get-CimInstance Win32_NetworkAdapterConfiguration -Filter "IPEnabled=True" | Invoke-CimMethod -MethodName SetTcpipNetbios -Arguments @{ TcpipNetbiosOptions = [uint32]2 }
 ```
 Außerdem: Windows-Updates installiert, das Spiel als normaler Benutzer gestartet (nicht „Als Administrator

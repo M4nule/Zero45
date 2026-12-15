@@ -365,8 +365,9 @@ like this): turn off the old name lookups LLMNR and NetBIOS. Through them, other
 your Windows password hash. Applies to all network adapters; old file shares that are only found by their name may
 then need their IP address.
 ```powershell
-New-Item "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient" -Force | Out-Null
-Set-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient" -Name EnableMulticast -Value 0 -Type DWord
+$k = "HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient"
+if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }   # -Force on an existing key would wipe its other values
+Set-ItemProperty $k -Name EnableMulticast -Value 0 -Type DWord
 Get-CimInstance Win32_NetworkAdapterConfiguration -Filter "IPEnabled=True" | Invoke-CimMethod -MethodName SetTcpipNetbios -Arguments @{ TcpipNetbiosOptions = [uint32]2 }
 ```
 Also: Windows updates installed, the game started as a normal user (not "Run as administrator"), other programs that
