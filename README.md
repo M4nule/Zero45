@@ -464,6 +464,7 @@ ptz/i18n.py      Language switch: tr("German text {0}", value) translates at dis
                  reports missing translations.
 ptz/calibration/ Bots for calibration
 docs/            PDFs for the game day; sources in docs/src/ (see below)
+optimizer/       Offline tool for the game master: cheapest plan that reaches all goals (optional, see its README)
 tests/           uv run --frozen pytest   (test_pages.py: simulated users on the real pages;
                  test_network.py, test_resolution.py: network mode, recalculation)
 ```

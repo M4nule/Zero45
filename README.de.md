@@ -475,6 +475,7 @@ ptz/i18n.py      Sprachumschaltung: tr("deutscher Text {0}", wert) übersetzt be
                  meldet fehlende Übersetzungen.
 ptz/calibration/ Bots zur Kalibrierung
 docs/            PDFs für den Spieltag; Quellen in docs/src/ (siehe unten)
+optimizer/       Offline-Werkzeug für die Spielleitung: günstigster Plan, der alle Ziele erreicht (optional, siehe README dort)
 tests/           uv run --frozen pytest   (test_pages.py: simulierte Nutzer auf den echten Seiten;
                  test_network.py, test_resolution.py: Netzwerk-Modus, Neuberechnung)
 ```

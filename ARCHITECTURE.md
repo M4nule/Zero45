@@ -72,6 +72,13 @@ Each tab is a class with a `show()` method (`BuildTab`, `InfluenceTab`, `Simulat
 `TeamPage.act(fn, …)` (buttons: redraw the tab) or `act_quiet` (sliders: redraw only the side panel, so dragging
 is not interrupted), with `fn` from `core.py`.
 
+## Optimizer (`optimizer/`)
+
+An offline tool for the game master, not part of the running game: searches the cheapest plan that reaches all climate and
+gap goals. It uses `build_dispatch()` and the functions of `core.py`; nothing in `ptz` imports it, so the folder can be
+deleted. Its results stay local (spoiler). Its tests show when a change of the model or the rules needs a change there.
+See `optimizer/README.md`.
+
 ## Rules of thumb
 
 - **Game logic belongs in `core.py`**, not in the pages; a page calls a core function and redraws.
@@ -91,7 +98,8 @@ is not interrupted), with `fn` from `core.py`.
 ## Tests
 
 ```
-uv run --frozen pytest                # everything (~3 min)
+uv run --frozen pytest tests          # the game (~3 min)
+uv run --frozen pytest optimizer      # does the optimizer still fit the game? (~7 min)
 uv run --frozen pytest -m "not slow"  # without full solver runs (~1 min)
 ```
 
