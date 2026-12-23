@@ -1972,6 +1972,12 @@ EN = {
         "**Build more wind and less solar instead:** wind also delivers in the evening and in winter, so it saves more gas and imports for the same money.",
     "An Land ist er am günstigsten, auf See nur etwas teurer.":
         "It is cheapest onshore, and only slightly more expensive offshore.",
+    "Dach-PV ist teuer. **Freiflächen-PV liefert für dasselbe Geld etwa doppelt so viel Strom.**":
+        "Rooftop PV is expensive. **Ground-mounted PV gives you about twice as much electricity for the same money.**",
+    "**Baut auch Freiflächen-PV:** Wind und Sonne ergänzen sich, denn im Sommer weht weniger Wind. Eine Mischung ist günstiger als fast nur Wind.":
+        "**Build some ground-mounted PV too:** wind and sun complement each other, because there is less wind in summer. A mix is cheaper than almost only wind.",
+    "Eure Mischung aus Wind und Sonne passt. **Mehr von beidem senkt die Kosten weiter.**":
+        "Your mix of wind and sun is right. **More of both lowers the costs further.**",
     "Am wenigsten für euer Geld bringt Dach-PV.":
         "Rooftop PV gives you the least for your money.",
     "Wind an Land ist nach den Protesten in der nächsten Stufe gesperrt, Wind auf See nicht.":

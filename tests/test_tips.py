@@ -68,6 +68,18 @@ def test_no_tip_for_blocked_onshore_wind():
     assert "Wind auf See und Batterien" in t and "**Wind an Land" not in t
 
 
+def test_tip_depends_on_the_mix_of_wind_and_sun():
+    """Cheapest with about 25-35 % solar: above more wind, below more ground-mounted PV, in between both."""
+    c = CASES[20]
+    def lever(solar, **build):
+        s = {**c["summary"], "generation_twh": {**c["summary"]["generation_twh"], "onwind": 200.0, "offwind": 100.0,
+                                                "solar_utility": 300 * solar / (1 - solar), "solar_rooftop": 0.0}}
+        return tips.main_lever(s, _ev(c), c["cap"], {**c["ctx"], "blocked": [], "build": build})[1]
+    assert lever(.45, solar_utility=3) == "solar_wind" and lever(.45, onwind=3) in ("wind", "wind_battery")
+    assert lever(.30, solar_utility=3) == "mix" and lever(.30, solar_rooftop=1) == "rooftop"
+    assert lever(.20, onwind=3) == "solar"
+
+
 def test_hydrogen_store_too_small_or_too_little_hydrogen():
     """The store was full before the gap: a bigger one helps; never full: more hydrogen."""
     import numpy as np

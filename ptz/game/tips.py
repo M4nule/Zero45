@@ -12,8 +12,9 @@ more or less, half of the old gas, no coal, convert ...) was calculated again. W
 - Converting turbines to hydrogen with little wind and sun leads to huge supply gaps.
 - Onshore wind lowers the costs in every case, rooftop PV only without surplus (and then less than onshore wind),
   batteries only with surplus.
-- Above about 60 % wind and sun, moving a token from solar to wind lowers the costs in every case (ground-mounted PV by
-  0.3-1.9 €/MWh, rooftop PV a bit more); offshore wind does it nearly as well as onshore wind.
+- Mix of wind and sun (full games with seven splits): cheapest with about 25-35 % solar in the electricity from wind and
+  sun. With more, moving a token from solar to wind lowers the costs (all real games so far: 43-54 % solar); with less,
+  the other way round. In between one more token of either lowers the costs, batteries do not.
 - Converted turbines without fuel: if the store was full before the winter, a bigger store helps, more electrolysis
   hardly does.
 The tip names the lever, never an amount. The same tip appears in the simulator and in the results.
@@ -33,6 +34,7 @@ LOW_WIND_SUN = 60.0     # % of demand from wind and sun: below, more of them is 
 IDLE_ELECTROLYSIS = 1000.0   # full-load hours per year
 IDLE_H2_TURBINES = 500.0     # full-load hours per year
 LOST_SHARE = 0.05       # share of the possible wind and solar power that is lost: from here on worth a "Warum?" line
+MUCH_SOLAR, LITTLE_SOLAR = 34.0, 25.0   # % solar in the electricity from wind and sun: more / less is a costly mix
 SHORT_GAP = 5           # hours: storage can bridge gaps up to this length
 
 SOURCES = TDict({   # generation series -> name in the "Warum?" line "the rest came from ..."
@@ -49,6 +51,13 @@ def h2_turbine_hours(summary: dict, cap: dict | None) -> float | None:
     """Full-load hours of the converted turbines (None without any)."""
     mw = (cap or {}).get("gas_new_h2", 0.0)
     return summary.get("generation_twh", {}).get("gas_new_h2", 0.0) * 1e6 / mw if mw > 1000 else None
+
+
+def solar_share(summary: dict) -> float:
+    """% solar in the electricity from wind and sun."""
+    g = summary.get("generation_twh", {})
+    sun = g.get("solar_utility", 0.0) + g.get("solar_rooftop", 0.0)
+    return 100 * sun / max(sun + g.get("onwind", 0.0) + g.get("offwind", 0.0), 1e-6)
 
 
 def longest_gap(disp: pd.DataFrame | None) -> int:
@@ -110,11 +119,19 @@ def main_lever(summary: dict, ev: dict, cap: dict | None = None, ctx: dict | Non
         return "cost", "electrolysis"
     if little:
         return "cost", "wind_sun"
-    build, no_wind = ctx.get("build") or {}, {"onwind", "offwind"} <= set(ctx.get("blocked") or ())
-    if no_wind:
+    build, solar = ctx.get("build") or {}, solar_share(summary)
+    if {"onwind", "offwind"} <= set(ctx.get("blocked") or ()):
+        if solar < MUCH_SOLAR:
+            return "cost", "solar"
         return "cost", "battery" if core.has_surplus(summary) else "wind_sun"
-    if build.get("solar_rooftop") or build.get("solar_utility"):
+    if solar >= MUCH_SOLAR and (build.get("solar_rooftop") or build.get("solar_utility")):
         return "cost", "solar_wind"
+    if build.get("solar_rooftop"):
+        return "cost", "rooftop"
+    if solar <= LITTLE_SOLAR and "solar_utility" not in (ctx.get("blocked") or ()):
+        return "cost", "solar"
+    if solar < MUCH_SOLAR:
+        return "cost", "mix"
     return "cost", "wind_battery" if core.has_surplus(summary) else "wind"
 
 
@@ -201,6 +218,12 @@ def _advice(cat: str, lever: str, summary: dict, cap: dict, ctx: dict, disp) -> 
                 else tr("**Wind an Land und Batterien senken die Kosten weiter:** Wind ersetzt auch im Winter Gas und Importe, Batterien nutzen euren Überschuss."))
     if lever == "battery":
         return tr("**Batterien senken die Kosten weiter:** Sie nutzen euren Überschuss und ersetzen am Abend Gas und Importe.")
+    if lever == "rooftop":
+        return tr("Dach-PV ist teuer. **Freiflächen-PV liefert für dasselbe Geld etwa doppelt so viel Strom.**")
+    if lever == "solar":
+        return tr("**Baut auch Freiflächen-PV:** Wind und Sonne ergänzen sich, denn im Sommer weht weniger Wind. Eine Mischung ist günstiger als fast nur Wind.")
+    if lever == "mix":
+        return tr("Eure Mischung aus Wind und Sonne passt. **Mehr von beidem senkt die Kosten weiter.**") + _wind_blocked(ctx)
     if lever == "solar_wind":
         out = tr("**Baut mehr Wind und dafür weniger Solar:** Wind liefert auch abends und im Winter und spart deshalb für dasselbe Geld mehr Gas und Importe.")
         out += _wind_blocked(ctx) if sea else " " + tr("An Land ist er am günstigsten, auf See nur etwas teurer.")
