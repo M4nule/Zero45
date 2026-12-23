@@ -33,22 +33,21 @@ class ResultsTab(Tab):
                 ui.label(tr("Stufe {0} ({1}): ", h['stage'] + 1, h['year']) + core.describe_luck(luck)).classes("text-base")
             chart = {}   # the chart below is drawn later: "Warum?" lines jump through this
             results_block(h["summary"], {"points": h["points"], "cost": h["cost"], "cap": h.get("cap"),
-                                         "clean_detail": h.get("clean_detail", {})}, h["stage"], self.cfg, disp,
+                                         "clean_detail": h.get("clean_detail", {}),
+                                         "old_pv": core.old_pv_share(self.st, self.tid, h["stage"], h.get("cap")),
+                                         "ctx": core.tip_context(self.st, self.tid, h["stage"], h.get("build"), real=True)}, h["stage"], self.cfg, disp,
                           compare=self.stage_compare(h["stage"]), on_jump=lambda s: chart["jump"](s))
-            if h["penalty"]:
-                ui.label(tr("Abzug für Gegenreaktionen in der letzten Stufe: −{0} Punkte", h['penalty'])).classes(
+            if h["penalty"]:   # games played before Dec 2026: points deducted for protests in the last stage
+                ui.label(tr("Abzug für Proteste in der letzten Stufe: −{0} Punkte", h['penalty'])).classes(
                     "text-red-700 font-bold")
             if h["backlash"]:
-                ui.label(tr("⚠️ Gesellschaftliche Gegenreaktion bei: ") + ", ".join(core.LABELS[b] for b in h["backlash"])
-                         + tr(" – in der nächsten Stufe gesperrt bzw. Stilllegung.")).classes("text-red-700")
+                ui.label(backlash_text(h)).classes("text-red-700")
             if h["learning"]:
                 ui.label(tr("📉 Lerneffekte: ") + ", ".join(
                     f"{core.LABELS[k]} −{de(v * 100)} %" for k, v in h["learning"].items())).classes("text-green-800")
             if disp is not None:
                 ev = luck.get("event") if luck else None
                 chart["jump"] = dispatch_panel(disp, ev, tr("Stromversorgung {0}", h['year']))
-                ui.label(tr("Füllstand der Speicher")).classes("ptz-h3")
-                ui.plotly(charts.as_plot(charts.storage_figure(disp))).classes("w-full")
 
         if len(stages) > 1:
             ui.toggle({s: tr("Stufe {0}", s + 1) for s in stages}, value=sel["s"],
@@ -66,7 +65,10 @@ class ResultsTab(Tab):
             return None
         rank = 1 + sum(1 for _, h in rows if h["stage_points"] > mine["stage_points"])
         parts = [f'{CAT[k][0]} {de(avg[k], 1)}' for k in avg]
-        return (tr("<div class=\"ptz-card\" style=\"padding:8px 14px;background:#f5f3ff\"><b>Alle {0} Teams in dieser Stufe (Durchschnitt):</b> {1}{2}<b>Euer Platz in dieser Stufe: {3} von {4}</b> ({5} Punkte)</div>", len(rows), SEP.join(parts), SEP, rank, len(rows), mine["stage_points"]))
+        ws_avg = sum(core.wind_solar_share(h["summary"]) for _, h in rows) / len(rows)
+        ws = tr("Wind & Sonne: eure {0} % des Verbrauchs, Durchschnitt {1} %", de(core.wind_solar_share(mine["summary"]), 0), de(ws_avg, 0))
+        return (tr("<div class=\"ptz-card\" style=\"padding:8px 14px;background:#f5f3ff\"><b>Alle {0} Teams in dieser Stufe (Durchschnitt):</b> {1}{2}<b>Euer Platz in dieser Stufe: {3} von {4}</b> ({5} Punkte)</div>", len(rows), SEP.join(parts), SEP, rank, len(rows), mine["stage_points"])
+                .replace("</div>", f"<br>{ws}</div>"))
 
     # ---------------------------------------------------------------- results tab
 
@@ -96,20 +98,29 @@ class HistoryTab(Tab):
                 {"name": "cum", "label": tr("CO₂ kumuliert Gt"), "field": "cum"}]
         ui.table(rows=rows, columns=cols, row_key="stufe").props(f'no-data-label="{tr("Keine Daten vorhanden.")}"').classes("w-full")
         if t["penalty"]:
-            ui.label(tr("Abzug Gegenreaktionen: −{0}", t['penalty'])).classes("text-red-700")
+            ui.label(tr("Abzug für Proteste: −{0}", t['penalty'])).classes("text-red-700")
         ui.label(tr("Gesamtpunkte: {0}{1}CO₂ gesamt: {2} Gt", core.total_points(t), SEP, de(core.cumulative_co2_gt(t), 2))).classes(
             "ptz-h3")
+
+
+def backlash_text(h: dict) -> str:
+    """What protests did in this stage: in the last stage half of the plan was not built, before that the technology
+    is blocked (new plants) or must be retired (existing plants) in the next stage."""
+    cut = h.get("backlash_cut_mw") or {}
+    names = ", ".join(core.LABELS[b] for b in h["backlash"])
+    if cut:
+        return tr("⚠️ Protest gegen: {0}. Die Hälfte davon wurde nicht gebaut oder ging vom Netz ({1}).", names, ", ".join(f"{core.LABELS[k]} −{de(v / 1e3, 1)} GW" for k, v in cut.items()))
+    return tr("⚠️ Protest gegen: ") + names + tr(". Neue Anlagen könnt ihr in der nächsten Stufe nicht weiter ausbauen, alte Kraftwerke müssen vom Netz.")
 
 
 def result_dialog(container, st: dict, h: dict):
     """Pop-up on the team page when a stage has been calculated: what chance brought, the team's own events, points."""
     with container, ui.dialog() as dlg, ui.card().classes("ptz-card min-w-[320px] max-w-xl"):
-        ui.label(tr("Stufe {0} ({1}): Das Jahr ist gelaufen", h['stage'] + 1, h['year'])).classes("ptz-h2").style(
+        ui.label(tr("Stufe {0}: So lief das Jahr {1}", h['stage'] + 1, h['year'])).classes("ptz-h2").style(
             "margin-top:0")
         event_lines(st["luck"][h["stage"]])
         if h["backlash"]:
-            icon_line("campaign", tr("Gesellschaftliche Gegenreaktion: ") + ", ".join(core.LABELS[b] for b in h["backlash"]),
-                      "font-bold text-red-700")
+            icon_line("campaign", backlash_text(h), "font-bold text-red-700")
         if h["learning"]:
             icon_line("trending_down", tr("Lerneffekte: ") + ", ".join(
                 f"{core.LABELS[k]} −{de(v * 100)} %" for k, v in h["learning"].items()), "text-green-800")

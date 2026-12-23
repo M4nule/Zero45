@@ -141,7 +141,7 @@ language. German and English teams can play in the same game; numbers and scorin
    only what the whole room may see – no team links or codes, no controls, no addresses: in the lobby the QR code, PIN
    and team names; in the build phase the big timer, how many teams are ready, what is new and the stage's targets as
    tiles (5 points, and what 3 points need); after the calculation a **pop-up with what happened by chance** (weather
-   year, demand, disaster from which week, which teams had backlash or were protected by climate resilience), then the
+   year, demand, disaster from which week, which teams had protests or were protected by climate resilience), then the
    ranking, the next stage's targets and the charts; at the end the podium and the debrief.
    **Play the week (optional):** with the switch "Play the week" (game settings, or on the game master page during the
    game) the game master can replay one week of the last stage on the projector after each stage – the button "Play the
@@ -158,15 +158,25 @@ language. German and English teams can play in the same game; numbers and scorin
    **Recalculate failed teams** – with the same events as for everyone else. Without it, these teams get no points for
    the stage. A single calculation stops after 10 minutes at the latest.
 5. **Results**: ranking, points per category, electricity mix and fleet comparison on the projector; every
-   team sees its details with a chart and a 💡 tip: what cost the most points (e.g. the largest CO₂ source) and what
-   changes in the next stage. The buttons under the chart (also in the simulator) jump to the important weeks –
+   team sees its details with a chart and a 💡 tip: what costs the most points and the lever that helps most in its
+   situation (e.g. "retire some of the old gas plants"), without amounts – the same tip as in the simulator. The levers
+   were checked with the model on 24 situations from real games (`ptz/game/tips.py`). Below it: what changes in the
+   next stage, and the "Why?" lines (tightest hour or largest gap, electricity mix, lost wind and solar power from 5 %, and
+   one about hydrogen, e.g. H₂ turbines that hardly ran). The score boxes show the limits on both sides of the result with the distance.
+   **"Cost breakdown"** splits the €/MWh into investment (new plants), upkeep (all plants), fuel, CO₂ price, imports
+   minus exports, hydrogen imports, influence programmes and credit. The buttons under the chart (also in the simulator) jump to the important weeks –
    largest supply gap, disaster, dark doldrums, least wind, peak load, most fossil generation and others – each with
    its date and key figure; buttons that show the same week are merged. Clicking a "Why?" line under the points shows
    the matching week.
 6. Next stage – 4 stages in total: NOW–2030, 2031–2035, 2036–2040, 2041–2045.
-7. **Debrief** (end of the game, projector view and game master page): one line per team over the stages for CO₂,
-   cost and hours with supply gaps (dashed: the value for 5 points), a table of key decisions (what each team built,
-   influence cards and when, until when it kept coal, backlash) and questions for the discussion.
+7. **Debrief** (end of the game): one line per team over the stages for the share of wind and sun, CO₂, cost and
+   hours with supply gaps (dashed: the value for 5 points), what each team spent its build tokens on (incl. credit,
+   bought influence tokens and expired tokens), the costs of the last stage split up per team, a table of key decisions
+   (what each team built, influence cards and when, until when it kept coal, protests) and questions for the discussion.
+   It appears on the projector, on the game master page and – once the game master clicks **"End game & award
+   ceremony"** – on every team device (tab "Final standings"). Downloads there and on the game master page: **print /
+   save as PDF** (page `/auswertung/<PIN>`, A4, for the game master and the game's teams) and **all results as Excel**
+   (ranking, every stage of every team with key figures, cost split and decisions, power plant fleets, chance).
 
 If a phone reloads the page, the team comes back automatically. Game states are saved continuously
 in the folder `games/` and continued after a restart.
@@ -195,12 +205,14 @@ members may mean a link was passed on. The maximum number of teams can be change
      system around 2039/40; 2045: net greenhouse-gas neutrality – waste incineration alone emits ~5 Mt).
   5 points only when the political targets are reached (share 2030: 80 %, 2045 close to 100 %).
 - **Affordability:** generation and storage costs in €/MWh – **excluding grids, levies, taxes**,
-  so not comparable with the electricity price (investments as annuity, fixed and variable
-  operating costs, fuel, CO₂ price, import costs minus export revenues, credit surcharge,
-  costs of purchased influence tokens). Existing plants only enter with their fixed operating costs.
-  The damage from unserved demand (10,000 €/MWh) is shown, but it no longer counts
-  for the cost points – a supply gap only costs the supply points, not twice.
-- **Deduction:** −2 points per new technology with public backlash in the last stage.
+  so not comparable with the electricity price (investments as annuity, upkeep, variable
+  costs, fuel, CO₂ price, import costs minus export revenues, credit surcharge,
+  costs of purchased influence tokens). Existing plants only enter with their upkeep.
+  Unserved demand (10,000 €/MWh in the model) does not count for the cost points –
+  a supply gap only costs the supply points, not twice.
+- **Protests in the last stage** cost no points: they stop half of what was planned for that technology in that stage
+  (not built, not paid; for an old power plant half of it goes offline). Before December 2026 they cost −2 points each –
+  older saved games still show that deduction.
 - Shown (not scored): cumulative CO₂ emissions in Gt, CO₂ per kWh (g/kWh, as published by the German
   Environment Agency UBA; additionally including the CO₂ of imports).
 
@@ -208,7 +220,7 @@ members may mean a link was passed on. The maximum number of teams can be change
 - **Build tokens**: 1 token = €10 bn investment (adjustable), 18 / 18 / 17 / 17 per stage – more
   at the beginning, like the real investment need (own estimate for the EEG expansion path of wind and PV: ≈ €204 / 157 / 120 / 74 bn).
   How many GW a token buys follows from the real costs (e.g. ~7 GW onshore wind, ~21 GW
-  ground-mounted PV). Credit tokens possible (+20 % costs).
+  ground-mounted PV). Credit tokens possible (+20 % costs, only for those used).
 - **Existing power plants** (coal, gas, biomass; run-of-river always runs): keep running with a slider
   or retire permanently. Coal follows the legal phase-out path (Coal Phase-out Act, KVBG) and, as long as it is
   kept, runs in every hour at at least 15 % output (district heating, open-pit mining logistics); it can
@@ -247,7 +259,7 @@ members may mean a link was passed on. The maximum number of teams can be change
   (hydropower in Norway and the Alps) takes surplus and returns it later at a higher price.
   Import costs and export revenues enter the costs; the CO₂ of imports is shown separately
   (not in the German balance, as in the official statistics).
-- **Flexible demand** (only with an influence token, from the following stage): electric cars and heat pumps
+- **Flexible demand** (only with an influence token – a policy card, so from the stage in which it is played): electric cars and heat pumps
   shift demand within a day (5 / 10 / 15 / 20 GW, energy for 4 h at full load), industry cuts back in
   scarcity (4 / 6 / 8 / 10 GW, 300 €/MWh, at most 200 full-load hours per year). Without the token there is
   no demand flexibility.
@@ -255,13 +267,16 @@ members may mean a link was passed on. The maximum number of teams can be change
   hydrogen grid & imports (pipeline H₂ for converted gas turbines from 2035: 15 / 30 / 45 GW H₂
   ≈ 6 / 12 / 18 GW electricity, at 140 / 125 / 110 €/MWh H₂ ≈ 4.2 / 3.8 / 3.3 €/kg – assumption within the ranges of EWI 2025 and Fraunhofer HYPAT 2024, see DATA_SOURCES.md), acceptance & participation,
   European grid expansion, flexible demand – each once per game. 2 at the start; more cost 2 build tokens each, the money
-  counts as programme costs in the generation and storage costs.
+  counts as programme costs in the generation and storage costs. Two groups: **policy & society** (acceptance,
+  innovation, climate resilience, flexible demand) works from the stage in which the card is played; **infrastructure**
+  (both hydrogen cards, European grid expansion) only from the next stage. Cards without any effect in the last stage
+  (infrastructure, accelerated innovation) cannot be played there.
 - **Rules & overview**: page `/regeln` (link on the start page, "Rules" tab for the teams,
   "Show rules" button for the game master for the projector). All numbers come from the current
   game settings.
 - **Chance**: weather year (normal 2008: 60 %, difficult 1995: 30 %, extreme winter 2009: 10 % –
   adjustable), demand shock, disasters
-  (storm/flood, cold dark doldrums, heat/drought) – the same for all teams. Backlash
+  (storm/flood, cold dark doldrums, heat/drought) – the same for all teams. Protests
   and learning effects are team-specific.
 
 ---
@@ -498,7 +513,7 @@ policy recommendation**. Please keep the following in mind when you discuss resu
   an influence card, no nuclear power and no CCS (see "Simplifications" above).
 - **Data and assumptions** reflect official sources as of 2026 (TYNDP 2024, BNetzA, NEP, PyPSA technology-data) and will
   age. Every value and its source is in `ptz/config/assumptions.yaml`; own settings are marked `ASSUMPTION`.
-- **Chance** (weather year, demand, disasters, backlash) decides a lot in a single game – as in reality.
+- **Chance** (weather year, demand, disasters, protests) decides a lot in a single game – as in reality.
 
 A longer discussion (calibration, comparison with official scenarios, questions and answers) is in the background
 document in `docs/`.

@@ -63,7 +63,7 @@ SERIES_LABELS = TDict({
     "onwind": "Onshore-Wind", "solar_utility": "Freiflächen-PV", "solar_rooftop": "Dach-PV",
     "battery_discharge": "Batterie (Entladen)", "lost_load": "Nicht gedeckter Bedarf",
     "battery_charge": "Batterie (Laden)", "electrolyser": "Elektrolyse", "demand": "Verbrauch",
-    "other_fossil": "Öl & sonstige Konventionelle", "reserve": "Reservekraftwerke",
+    "other_fossil": "Öl & Sonstige", "reserve": "Reservekraftwerke",
     "phs_discharge": "Pumpspeicher (Turbine)", "phs_charge": "Pumpspeicher (Pumpen)",
     "waste": "Abfallverbrennung", "import": "Import", "export": "Export",
     "onwind_old": "davon Onshore-Bestand", "offwind_old": "davon Offshore-Bestand",
@@ -218,71 +218,31 @@ def h2_balance(summary: dict, disp: pd.DataFrame | None) -> dict | None:
             "store_max": float(soc.max()) / 1e3, "soc": soc}
 
 
-def insights(summary: dict, disp: pd.DataFrame | None, cost: dict | None = None, jumps: bool = False) -> list:
-    """Up to five plain-language explanations of a simulated year ("Warum?"). jumps=True: (text, week start or None)
-    pairs - the week that shows what the line is about (for a click on the line)."""
-    out = []
-    week = {}   # line index -> week start
-    g = summary.get("generation_twh", {})
-    if disp is not None:
-        ll = disp["lost_load"].to_numpy()
-        vre = (disp["onwind"] + disp["offwind"] + disp["solar_utility"] + disp["solar_rooftop"]).to_numpy()
-        if summary["lole_hours"] > 0 and ll.max() > 0.05:
-            h = int(np.argmax(ll))
-            week[len(out)] = week_start(h, len(disp))
-            out.append(tr("Größte Versorgungslücke: {0} GW am {1} – Wind und Sonne lieferten da nur {2} GW bei {3} GW Verbrauch.", _de(ll[h]), hour_label(h), _de(vre[h]), _de(disp['demand'].iloc[h])))
-            h2 = h2_balance(summary, disp)
-            if h2:
-                # Converted turbines with spare power while load is lost: the only reason is missing fuel (the model
-                # would run them otherwise). Say how much hydrogen was missing.
-                tu = np.clip(disp["gas_new_h2"].to_numpy(), 0, None)
-                tmax = float(tu.max())
-                gap = ll > 0.1
-                idle = gap & (tu < 0.5 * tmax)
-                if tmax > 1 and gap.sum() and idle.sum() >= 0.3 * gap.sum():
-                    eff = assumptions()["technologies"]["gas_new"]["efficiency"]
-                    missing = float(np.minimum(ll, tmax - tu)[gap].sum()) / eff / 1e3
-                    week[len(out)] = week_start(h, len(disp))
-                    src = (tr("{0} TWh aus Elektrolyse und {1} TWh Import", _de(h2['made']), _de(h2['imported']))
-                           if h2["imported"] > 0.01 else tr("{0} TWh aus eigener Elektrolyse", _de(h2['made'])))
-                    out.append(tr("Es fehlte Wasserstoff, nicht Turbinen: In {0} % der Lückenstunden liefen eure H₂-Turbinen kaum. Euer ganzer Wasserstoff des Jahres ({1}) wurde verbrannt; um die Lücken zu schließen, wären etwa {2} TWh H₂ mehr nötig gewesen. Mehr Elektrolyse, Wasserstoff-Import oder Gaskraftwerke als Rückhalt helfen.", _de(100 * idle.sum() / gap.sum(), 0), src, _de(missing, 0)))
-        else:
-            resid = disp["demand"].to_numpy() - vre
-            h = int(np.argmax(resid))
-            week[len(out)] = week_start(h, len(disp))
-            out.append(tr("Keine Versorgungslücke. Knappste Stunde: {0} – {1} GW mussten steuerbare Kraftwerke, Speicher und Importe liefern.", hour_label(h), _de(resid[h])))
-    served = max(summary.get("served_twh", 0), 1e-6)
-    gas = g.get("gas", 0) + g.get("gas_new", 0)
-    coal = g.get("coal", 0)
-    other = g.get("other_fossil", 0) + g.get("reserve", 0) + 0.5 * g.get("waste", 0)   # half of waste is fossil
-    fossil = gas + coal + other
-    if fossil / served > 0.005:
-        parts = [tr("Erdgas {0} %", _de(100 * gas / served, 0)), tr("Kohle {0} %", _de(100 * coal / served, 0))]
-        if other / served > 0.005:
-            parts.append(tr("Sonstige/Reserve/Abfall {0} %", _de(100 * other / served, 0)))
-        cols = [c for c in FOSSIL if disp is not None and c in disp]
-        if cols and len(disp) >= WEEK:
-            f = sum(disp[c].to_numpy() for c in cols)
-            week[len(out)] = int(np.nanargmax(pd.Series(f).rolling(WEEK).sum().to_numpy()[WEEK - 1:]))
-        out.append(tr("Fossile Kraftwerke lieferten {0} % des Stroms ({1}) – {2} Mt CO₂.", _de(100 * fossil / served, 0), ', '.join(parts), _de(summary.get('co2_mt', 0))))
-    else:
-        out.append(tr("Praktisch kein fossiler Strom in diesem Jahr."))
-    imp, exp = summary.get("import_twh", 0), summary.get("export_twh", 0)
-    if imp > 1 or exp > 1:
-        out.append(tr("Import {0} TWh ({1} % des Verbrauchs, zählt nicht als erneuerbar), Export {2} TWh (exportierter Ökostrom zählt mit).", _de(imp, 0), _de(100 * imp / served, 0), _de(exp, 0)))
-    vre_gen = sum(g.get(k, 0) for k in ["onwind", "offwind", "solar_utility", "solar_rooftop"])
-    curt = summary.get("curtailment_twh", 0)
-    if curt > 0.05 * (vre_gen + curt) and curt > 1:
-        if disp is not None and "curtailment" in disp and len(disp) >= WEEK:
-            week[len(out)] = int(np.nanargmax(disp["curtailment"].rolling(WEEK).sum().to_numpy()[WEEK - 1:]))
-        out.append(tr("{0} TWh Wind- und Sonnenstrom wurden abgeregelt ({1} % des möglichen) – Speicher oder Elektrolyse könnten ihn nutzen.", _de(curt), _de(100 * curt / (vre_gen + curt), 0)))
-    if cost:
-        blocks = {tr("Investitionen"): cost.get("capex_bn", 0), tr("Fixe Betriebskosten"): cost.get("fom_bn", 0),
-                  tr("Brennstoff, CO₂ & variable Kosten"): cost.get("opex_bn", 0)}
-        k = max(blocks, key=blocks.get)
-        out.append(tr("Größter Kostenblock: {0} mit {1} Mrd. €/Jahr (von {2} Mrd. € gesamt).", k, _de(blocks[k]), _de(cost.get('total_bn', 0))))
-    out = out[:5]
-    return [(line, week.get(i)) for i, line in enumerate(out)] if jumps else out
+def electrolysis_hours(summary: dict, cap: dict | None) -> float | None:
+    """Full-load hours of the electrolysers in a simulated year (None without electrolysis)."""
+    mw = (cap or {}).get("h2_package", 0.0)
+    if mw < 100:
+        return None
+    return summary.get("electrolyser_twh", 0.0) * 1e6 / mw
+
+
+def h2_cost_per_mwh(year: int, hours: float) -> float:
+    """Rough cost of own hydrogen (€/MWh H₂) from the electrolyser alone (annuity + fixed O&M), surplus power free."""
+    t = assumptions()["technologies"]["h2_package"]
+    year = year if year in t["invest"] else min(t["invest"])
+    per_kw = t["invest"][year] * (core.annuity(t["lifetime"]) + t["fom"] / 100)
+    return per_kw * 1e3 / max(hours, 1.0) / t["electrolyser_efficiency"][year]
+
+
+def winter_store_empty_weeks(disp: pd.DataFrame, cap: dict | None) -> int:
+    """Weeks in November-February in which the hydrogen store was on average below 15 % of its size."""
+    size = (cap or {}).get("h2_storage", 0.0) / 1e3        # MWh -> GWh (h2_soc is in GWh H₂)
+    if size < 100 or "h2_soc" not in disp:
+        return 0
+    soc = np.clip(disp["h2_soc"].to_numpy(), 0, None)
+    weeks = [(i, soc[i:i + WEEK].mean()) for i in range(0, len(soc) - WEEK + 1, WEEK)]
+    winter = [m for i, m in weeks if i < 59 * 24 or i >= 305 * 24]
+    return sum(1 for m in winter if m < 0.15 * size)
 
 
 def grouped(d: pd.DataFrame, groups: dict) -> dict[str, np.ndarray]:

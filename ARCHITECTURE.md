@@ -10,7 +10,7 @@ Calls only go downwards:
 ptz/server/app.py          web pages (routes), language, page frame
 ptz/server/player/ host.py projector.py ...   what each audience sees
 ptz/server/runtime.py      running games in memory, saving, solver processes
-ptz/game/core.py runner.py game rules, scoring / bridge to the model
+ptz/game/core.py runner.py tips.py game rules, scoring / bridge to the model / tips
 ptz/engine/model.py        power system model (PyPSA + HiGHS), one year hour by hour
 ```
 
@@ -19,8 +19,11 @@ ptz/engine/model.py        power system model (PyPSA + HiGHS), one year hour by 
 - **Game rules** (`ptz/game/core.py`): pure Python, no web code. A whole game is one dictionary, the *state*
   (settings, phase, stage, events, teams with plan, history, investments). Every change is a function on that
   dictionary (`add_team`, `change_build`, `set_influence`, `start_stage`, `book_stage` …). Most tests run here.
-- **Runner** (`ptz/game/runner.py`): turns a team's plan into model input and explains results (tips, week
-  shortcuts, the week for the replay).
+- **Runner** (`ptz/game/runner.py`): turns a team's plan into model input; hydrogen balance, week shortcuts, the week for
+  the replay.
+- **Tips** (`ptz/game/tips.py`): the 💡 tip (what costs the most points, the lever that helps most) and the "Why?"
+  lines, for the simulator and the results. If you change a lever or its limits, check it with the model;
+  `tests/tip_cases.json` holds 24 situations from real games.
 - **Runtime** (`ptz/server/runtime.py`): one `Runtime` per running game (key: PIN). Holds the state plus what is
   not saved (hourly results, simulator results, connected devices). Closes a stage by sending all teams to a pool of
   solver processes, saves the state as JSON (bundled, 2 s delay; at once when phase or stage change) and the hourly
@@ -30,13 +33,15 @@ ptz/engine/model.py        power system model (PyPSA + HiGHS), one year hour by 
 
 | File | What |
 |---|---|
-| `server/app.py` | All routes: `/` `/regeln` `/join` `/play/<PIN>` `/solo` `/host` `/beamer`; `page_frame()` (CSS, language) |
+| `server/app.py` | All routes: `/` `/regeln` `/join` `/play/<PIN>` `/solo` `/host` `/beamer` `/auswertung/<PIN>`; `page_frame()` (CSS, language) |
 | `server/player/` | Team page (also the single-player game), one module per tab – start with `page.py` |
 | `server/host.py` | Game master page of a running game: controls, team list, results |
 | `server/facilitator.py` | Facilitation notes on the game master page: what to say and watch per stage and phase, live hints from the teams' plans |
 | `server/settings.py` | Settings for a new game, presets (built-in and own), system check |
 | `server/projector.py` | Projector view: what the whole room may see |
 | `server/standings.py` | Results of all teams (ranking, podium, charts, debrief) – game master and projector |
+| `server/final.py` | End of the game for everyone: final view on team devices (tab "Endstand"), printable page `/auswertung/<PIN>`, download buttons |
+| `server/export.py` | Excel workbook with all results (ranking, stages, fleets, chance) |
 | `server/replay.py` | Optional week replay on the projector |
 | `server/rules.py` | Rules page, stage banner, goal tiles, stage timeline |
 | `server/widgets.py` | Small building blocks used on several pages (dialogs, event lines, timer, team link …) |
@@ -90,7 +95,7 @@ uv run --frozen pytest -m "not slow"  # without full solver runs (~1 min)
 ```
 
 - `test_core.py` – rules, scoring, codes, presets; `test_resolution.py` – closing stages, saving, failures;
-  `test_network.py` – network mode and security; `test_i18n.py` – translations; `test_full_game.py` (slow) – whole
+  `test_network.py` – network mode and security; `test_i18n.py` – translations; `test_tips.py` – tips; `test_full_game.py` (slow) – whole
   games with disasters.
 - `test_pages.py` – simulated users click through the real pages (team, game master, second device, projector,
   single player). No browser; the solver is replaced by one stored result (`page_support.py`, `page_app.py`).

@@ -27,8 +27,8 @@ As a team you plan Germany's electricity up to 2045 – in {{ n_stages }} stages
 - **Batteries, biomass flex:** for hours, not for weeks.
 - **New gas turbines:** firm capacity; convertible to H₂ with a hydrogen card (then CO₂-free).
 - **Hydrogen:** own electrolysis + cavern (demonstration programme) or imports (hydrogen grid).
-- **Credit:** up to {{ borrow }} extra tokens per stage, +{{ borrow_pct }} % costs.
-- **Protest:** every token can trigger protest → technology blocked for one stage; in the last stage −{{ penalty }} points. Build broadly!
+- **Credit:** up to {{ borrow }} extra tokens per stage, +{{ borrow_pct }} % costs – only for those used.
+- **Protest:** every token can trigger protest → technology blocked for one stage; in the last stage {{ backlash_cut }} % of the plan is not built instead. Build broadly!
 
 ## 4 · Influence cards ({{ influence_start }} tokens at the start, more for {{ influence_price }} build tokens each)
 
@@ -59,17 +59,18 @@ As a team you plan Germany's electricity up to 2045 – in {{ n_stages }} stages
 {% endfor %}
 
 <div class="box note" markdown="1">
-**Firm capacity** (on the right of the Build tab): dispatchable power plants compared with peak load. Two traffic lights: **+ storage & flex** (green from +10 %) and **+ interconnectors** (green from +30 %). Hydrogen turbines only count as far as the hydrogen lasts for 2 weeks.
+**Firm capacity** (on the right of the Build tab): controllable power plants compared with peak load. Two traffic lights: **+ storage & flex** (green from +10 %) and **+ interconnectors** (green from +30 %). Hydrogen turbines only count as far as the hydrogen lasts for 2 weeks.
 </div>
 
 ## 7 · Tips
 
-1. Test first, then mark as ready – the simulator knows no chance, plan a reserve.
-2. Use up your build tokens, leftovers expire. Building early helps in all later stages.
-3. Stage 2 is the big jump: much more demand, hardly any coal left.
-4. Think of hydrogen for 2040/45 – the cards only work one stage later.
-5. The CO₂ target falls every stage: replace old gas power plants in time.
-6. Buttons below the chart jump to the important weeks; clicking a “Why?” line shows the matching week.
-7. Several devices per team: devices icon at the top → QR code or team code for the second device.
+1. Wind and sun first: the more they cover, the less CO₂ and cost.
+2. Test first, then mark as ready – the simulator knows no chance, plan a reserve.
+3. Leftover build tokens expire. Building early helps in all later stages.
+4. Stage 2 is the big jump: much more demand, hardly any coal left.
+5. Hydrogen is expensive and for the last few per cent: electrolysis needs surplus; infrastructure cards only work one stage later.
+6. The CO₂ target falls every stage. Old gas plants run before the H₂ turbines because they are cheaper: retire them step by step. Imports do not count as CO₂-free.
+7. Buttons below the chart jump to the important weeks; clicking a “Why?” line shows the matching week. “Cost breakdown” shows what makes your electricity expensive.
+8. Several devices per team: devices icon at the top → QR code or team code for the second device.
 
 </div>

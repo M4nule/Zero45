@@ -49,11 +49,12 @@ def stage_notes(cfg: dict) -> list[str]:
     res = {y: fixed_capacities(y)["reserve"] for y in ys}
     c45 = cfg['clean_thresholds'][3][0]
     return [
-        tr("Kohle höchstens {0}. Einfluss-Token früh einsetzen.", gw(coal[ys[0]], 0)),
+        tr("Kohle höchstens {0}. Setzt Einfluss-Token früh ein.", gw(coal[ys[0]], 0)),
         tr("Großer Sprung: Verbrauch +{0} %, Spitzenlast +{1} GW – und nur noch {2} Kohle.", de(100 * (dem[ys[1]] / dem[ys[0]] - 1), 0), de((peak[ys[1]] - peak[ys[0]]) / 1e3, 0), gw(coal[ys[1]], 0)),
         tr("Kohle und Öl sind weg, Reserve nur noch {0}. Viele alte Windräder gehen vom Netz.", gw(res[ys[2]], 0)),
         tr("Klimaneutral: 5 Klimaschutz-Punkte nur mit ≥ {0} % CO₂-frei", de(c45, 0 if float(c45).is_integer() else 1))
-        + (tr(" und ≤ {0} Mt CO₂", de(cfg['co2_mt_thresholds'][3][0], 0)) if cfg.get("co2_mt_thresholds") else "") + ".",
+        + (tr(" und ≤ {0} Mt CO₂", de(cfg['co2_mt_thresholds'][3][0], 0)) if cfg.get("co2_mt_thresholds") else "") + "."
+        + tr(" Infrastruktur-Karten wirken jetzt nicht mehr."),
     ]
 
 
@@ -70,10 +71,10 @@ def stage_banner(cfg: dict, s: int, goals: bool = True):
              (tr("Spitzenlast"), f"{de(peak_demand_mw(y) / 1e3, 0)} GW"),
              (tr("Kohle höchstens"), gw(coal, 0)),
              (tr("CO₂-Preis"), f"{de(a['prices']['co2'][y], 0)} €/t")]
-    if goals and cfg.get("co2_mt_thresholds"):
-        items.append((tr("CO₂-Ziel (5 Punkte)"), f"≤ {de(cfg['co2_mt_thresholds'][s][0], 0)} Mt"))
     if goals:
         items.append((tr("CO₂-frei (5 Punkte)"), f"≥ {de(cfg['clean_thresholds'][s][0], 0)} %"))
+    if goals and cfg.get("co2_mt_thresholds"):
+        items.append((tr("CO₂-Ziel (5 Punkte)"), f"≤ {de(cfg['co2_mt_thresholds'][s][0], 0)} Mt"))
     note = stage_notes(cfg)[s] if s < len(stage_notes(cfg)) else ""
     with ui.card().classes("w-full ptz-card").style("background:#fffbeb;border-left:8px solid #d97706"):
         ui.label(tr("Stufe {0} ({1}): Das ist neu", s + 1, STAGE_LABELS[s])).classes("text-2xl font-extrabold")
@@ -211,8 +212,10 @@ GLOSSARY = [
                                   "(Wasserstoff-Kernnetz)."),
     ("Abregelung", "Wind- und Sonnenstrom, der gerade weder gebraucht, gespeichert noch exportiert werden kann. "
                    "Die Anlagen werden dann gedrosselt – der Strom ist verloren."),
-    ("Import & Export", "Über Stromleitungen ins Ausland (Kuppelleitungen) kann Deutschland Strom kaufen (Import) "
-                        "oder verkaufen (Export)."),
+    ("Import & Export", "Über Stromleitungen ins Ausland kann Deutschland Strom kaufen (Import) "
+                        "oder verkaufen (Export). Der Preis folgt dem Markt der Nachbarn: billig, wenn sie Wind und "
+                        "Sonne übrig haben; mit CO₂-Preis, wenn dort Gaskraftwerke laufen. Importe zählen nicht als "
+                        "CO₂-frei."),
     ("Flexible Verbraucher", "Verbraucher, die mitdenken: Ein E-Auto lädt mittags statt abends, eine Wärmepumpe "
                              "heizt vor, eine Fabrik pausiert in teuren Stunden. Das senkt die Spitzenlast."),
     ("CO₂-Preis", "Was Kraftwerke für jede ausgestoßene Tonne CO₂ zahlen müssen. Macht Kohle und Gas teurer – und "
@@ -265,9 +268,9 @@ def build_rules(cfg: dict, current: int | None = None, team: dict | None = None,
 
     # ------------------------------------------------------------------ 2 screen
     section(tr("Euer Bildschirm"))
-    screen = [("construction", tr("Bauen"), tr("Anlagen bauen und alte Kraftwerke behalten. Rechts „Dein Kraftwerkspark“: Liegt die gesicherte Leistung über der Spitzenlast?")),
-              ("how_to_vote", tr("Einfluss"), tr("Einfluss-Token für Maßnahmen wie Wasserstoff oder Akzeptanz einsetzen.")),
-              ("insights", tr("Simulator"), tr("Probelauf eures Plans mit Diagramm. Knöpfe darunter springen zu den wichtigen Wochen; ein Klick auf eine „Warum?“-Zeile zeigt die passende Woche. Die Tabelle „Eure Testläufe“ listet alle Tests der Stufe – den Plan eines früheren Tests könnt ihr wiederherstellen.")),
+    screen = [("construction", tr("Bauen"), tr("Anlagen bauen und alte Kraftwerke behalten oder stilllegen. Rechts „Euer Kraftwerkspark“: Reicht die gesicherte Leistung für die Spitzenlast?")),
+              ("how_to_vote", tr("Einfluss"), tr("Einfluss-Token für Karten wie Wasserstoff oder Akzeptanz einsetzen.")),
+              ("insights", tr("Simulator"), tr("Probelauf eures Plans mit Tipp und Diagramm. Knöpfe darunter springen zu den wichtigen Wochen; ein Klick auf eine „Warum?“-Zeile zeigt die passende Woche. „Eure Testläufe“ listet alle Tests der Stufe: Den Plan eines früheren Tests könnt ihr wiederherstellen.")),
               ("emoji_events", tr("Ergebnisse"), tr("Was im Jahr wirklich passiert ist – mit Punkten und Diagrammen.")),
               ("timeline", tr("Verlauf"), tr("Eure Punkte und Entscheidungen aller Stufen.")),
               ("toll", tr("Kopfzeile"), tr("Bau-Token als Kästchen (gefüllt = verplant, orange = Kredit) und eure Punkte. Das Geräte-Symbol verbindet ein weiteres Gerät mit eurem Team (QR-Code oder Team-Code)."))]
@@ -291,13 +294,14 @@ def build_rules(cfg: dict, current: int | None = None, team: dict | None = None,
     # ------------------------------------------------------------------ 5 tokens
     section(tr("Token"))
     _table([tr("Token"), tr("Was es ist")], align="ll", rows=[
-        [tr("<b>Bau-Token</b>"), tr("{0} Mrd. € für neue Anlagen. Je Stufe: {1} – vorne mehr, weil dort am meisten gebaut werden muss. <b>Verfallen am Ende der Stufe</b> – also aufbrauchen.", tok, ' / '.join(str(n) for n in cfg['build_tokens']))],
-        [tr("<b>Kredit-Token</b>"), tr("Bis zu {0} zusätzliche Bau-Token pro Stufe, kosten {1} % mehr.", cfg['max_borrow_tokens'], de(cfg['borrow_premium'] * 100, 0))],
-        [tr("<b>Einfluss-Token</b>"), tr("{0} zu Beginn, weitere für je {1} Bau-Token. Schalten eine Maßnahme frei – jede nur einmal im Spiel. Je früher, desto länger wirkt sie.", cfg['influence_tokens_start'], cfg['influence_token_price'])],
+        [tr("<b>Bau-Token</b>"), tr("{0} Mrd. € für neue Anlagen. Je Stufe: {1} – vorne mehr, weil dort am meisten gebaut werden muss. <b>Übrige verfallen am Ende der Stufe.</b>", tok, ' / '.join(str(n) for n in cfg['build_tokens']))],
+        [tr("<b>Kredit-Token</b>"), tr("Bis zu {0} zusätzliche Bau-Token pro Stufe, {1} % teurer. Ihr zahlt nur für Kredit-Token, die ihr nutzt.", cfg['max_borrow_tokens'], de(cfg['borrow_premium'] * 100, 0))],
+        [tr("<b>Einfluss-Token</b>"), tr("{0} zu Beginn, weitere für je {1} Bau-Token. Jeder schaltet eine Karte frei, jede Karte geht nur einmal im Spiel. Politik-Karten wirken ab der Stufe, in der ihr sie einsetzt, Infrastruktur-Karten erst ab der Stufe danach (in der letzten Stufe sind sie deshalb gesperrt).", cfg['influence_tokens_start'], cfg['influence_token_price'])],
     ])
     infl_rows = []
-    for group, keys in core.INFLUENCE_GROUPS:
-        infl_rows.append([f'<span style="color:#581c87;font-weight:700">{tr(group)}</span>', ""])
+    for group, when, keys in core.INFLUENCE_GROUPS:
+        infl_rows.append([f'<span style="color:#581c87;font-weight:700">{tr(group)}</span>',
+                          f'<span style="color:#6d28d9;font-weight:700">{tr(when)}</span>'])
         for k in keys:
             n, d = core.INFLUENCE[k]
             infl_rows.append([f"<b>{n}</b>", d + (f'<br><span class="ptz-muted">{core.INFLUENCE_DETAIL[k]}</span>'
@@ -318,14 +322,14 @@ def build_rules(cfg: dict, current: int | None = None, team: dict | None = None,
                      fmt(_have(team, t, y_now)), use, RISK_DE[cfg["backlash_risk"][t]], tdesc(t)])
     _table([tr("Anlage"), tr("pro Token"), tr("vorhanden"), tr("Auslastung"), tr("Protest-Risiko"), tr("Wofür?")], rows, "lrrrrl")
     _bullets([
-        tr("**Wasserstoff braucht drei Bausteine:** **Elektrolyse** macht Wasserstoff aus dem Strom eurer neu gebauten Wind- und Solaranlagen oder aus Ökostrom-Überschuss (nicht aus Import- oder Kohle-/Gasstrom), der **Speicher** (Salzkaverne) bewahrt ihn über Wochen auf, **umgerüstete Gasturbinen** machen daraus wieder Strom (nur etwa ein Viertel kommt zurück). Zwei Einfluss-Karten, jeweils ab der Stufe danach: „Demonstrationsprogramm Wasserstoff“ = eigener grüner Wasserstoff (Elektrolyse, Speicher, Umrüstung); „Wasserstoff-Netz & Import“ = teurer Wasserstoff von außen (Speicher, Umrüstung, Import, aber keine Elektrolyse). Beide zusammen kosten zwei Token. Die Import-Leistung ist in GW Wasserstoff angegeben – daraus wird nur etwa 40 % Strom. Das Spiel zeigt an, für wie viele Tage euer Speicher reicht."),
+        tr("**Wasserstoff braucht drei Bausteine:** **Elektrolyse** macht aus Ökostrom Wasserstoff, der **Speicher** (Salzkaverne) bewahrt ihn über Wochen auf, **umgerüstete Gasturbinen** machen daraus wieder Strom. Nur etwa ein Viertel des Stroms kommt zurück. **Zwei Einfluss-Karten** schalten Wasserstoff ab der nächsten Stufe frei: „Demonstrationsprogramm Wasserstoff“ für eigenen Wasserstoff (mit Elektrolyse), „Wasserstoff-Netz & Import“ für Wasserstoff von außen (ohne Elektrolyse). **Elektrolyse nutzt nur Ökostrom** aus euren neuen Wind- und Solaranlagen oder aus Überschuss – ohne viel Wind und Sonne steht sie still. **Wasserstoff ist teuer:** Strom aus importiertem Wasserstoff kostet allein für den Brennstoff etwa {0} €/MWh. H₂-Turbinen laufen deshalb erst, wenn günstigere Kraftwerke nicht reichen, also auch nach alten Gaskraftwerken.", de(core.h2_power_price(core.stage_years()[-1]), 0)),
         tr("**Biomasse-Flexibilisierung:** gleiche Menge Biogas, aber mehr Leistung genau dann, wenn Strom knapp ist (höchstens das Dreifache der weiterbetriebenen Biomasse)."),
         tr("**Alte Wind- und Solaranlagen** gehen nach und nach vom Netz. Die Kacheln im Bauen-Tab zeigen, wie viel in der nächsten Stufe noch läuft."),
         tr("**Lerneffekt:** Was ihr baut, wird für euch in den nächsten Stufen etwas billiger."),
     ])
 
     # ------------------------------------------------------------------ 7 existing & fixed
-    section(tr("Alte Kraftwerke & feste Anlagen"), tr("Alte Kraftwerke könnt ihr behalten oder stilllegen – Stilllegen ist endgültig, Behalten kostet Betriebskosten."))
+    section(tr("Alte Kraftwerke & feste Anlagen"), tr("Alte Kraftwerke könnt ihr behalten oder stilllegen. Stilllegen ist endgültig, Behalten kostet Wartung und Personal."))
     ex = a["existing"]
     coal_max = a["existing_params"]["coal_max_mw"]
     _table([tr("Kraftwerk"), tr("heute"), tr("Protest-Risiko"), tr("Hinweis")], align="lrrl", rows=[
@@ -344,13 +348,13 @@ def build_rules(cfg: dict, current: int | None = None, team: dict | None = None,
         [tr("Pumpspeicher")] + plan(fx[y]["phs"] for y in years)
         + [tr("Energieinhalt reicht für ca. {0} Stunden bei voller Leistung", a['fixed_blocks']['phs']['hours'])],
         [tr("Alte Großbatterien")] + plan(fx[y]["battery_old"] for y in years)
-        + [tr("Energieinhalt für ca. 1 Stunde bei voller Leistung; altern bis 2045 weg")],
+        + [tr("Energieinhalt für ca. 1 Stunde bei voller Leistung; gehen bis 2045 vom Netz")],
         [tr("Laufwasser")] + plan(ex["ror"] for y in years) + [tr("klein, recht gleichmäßig, CO₂-frei")],
         [tr("Abfallverbrennung")] + plan(fx[y]["waste"] for y in years) + [tr("läuft immer, zur Hälfte erneuerbar")],
-        [tr("Öl & sonstige")] + plan(fx[y]["other_fossil"] for y in years) + [tr("teuer, nur bei Knappheit")],
+        [tr("Öl & Sonstige")] + plan(fx[y]["other_fossil"] for y in years) + [tr("teuer, nur bei Knappheit")],
         [tr("Reservekraftwerke")] + plan(fx[y]["reserve"] for y in years) + [tr("nur im Notfall, fossil")],
         [tr("Leitungen ins Ausland")] + plan(trade_capacity(y) for y in years)
-        + [tr("höchstens so viel Import oder Export; +{0} mit „Netzausbau Europa“ (ab der Folgestufe)", gw(a['trade']['grid_eu_bonus_mw'], 0))],
+        + [tr("höchstens so viel Import oder Export; +{0} mit „Netzausbau Europa“ (ab der nächsten Stufe)", gw(a['trade']['grid_eu_bonus_mw'], 0))],
     ])
 
     # ------------------------------------------------------------------ 8 chance
@@ -358,16 +362,16 @@ def build_rules(cfg: dict, current: int | None = None, team: dict | None = None,
     _bullets([
         tr("**Wetter:** meist ein normales Jahr ({0}), manchmal ein schwieriges ({1}: weniger Wind), selten ein extremer Winter ({2}: lange Kälte, kaum Wind).", a['normal_weather_year'], a['harder_weather_year'], a['extreme_weather_year']),
         tr("**Verbrauch:** kann einige Prozent höher oder niedriger sein als erwartet."),
-        tr("**Katastrophen** werden von Stufe zu Stufe wahrscheinlicher: *Sturm/Hochwasser* – für jede Technologie wird einzeln gewürfelt, getroffene liefern 4 Wochen nur halb so viel. *Kalte Dunkelflaute* – 2 Wochen kaum Wind und Sonne. *Hitze & Dürre* – Kraftwerke mit Kühlwasser (Gas, Kohle, Biomasse) liefern weniger, Laufwasser auch. Wind, Sonne und Speicher trifft es nicht."),
+        tr("**Katastrophen** werden von Stufe zu Stufe wahrscheinlicher: *Sturm/Hochwasser* – für jede Technologie wird einzeln gewürfelt; was getroffen wird, liefert 4 Wochen nur die Hälfte. *Kalte Dunkelflaute* – 2 Wochen kaum Wind und Sonne. *Hitze & Dürre* – Kraftwerke mit Kühlwasser (Gas, Kohle, Biomasse) und Laufwasser liefern weniger; Wind, Sonne und Speicher trifft es nicht."),
         tr("**Nachbarländer** helfen mit Strom aus – aber nicht, wenn in ganz Europa gleichzeitig Flaute ist. Überschuss nehmen sie zum Teil ab (z. B. für ihre Wasserkraft-Speicher) und geben ihn später teurer zurück. Exportierter Ökostrom zählt für den CO₂-frei-Anteil, importierter Strom nicht. Beim CO₂-Ausstoß zählt nur, was in Deutschland ausgestoßen wird – Exporte helfen dort nicht."),
-        tr("**Protest (Gegenreaktion):** Jeder Bau-Token kann Protest auslösen. *Neue Anlage:* Das Gebaute läuft weiter, aber in der nächsten Stufe dürft ihr davon nichts dazubauen. *Altes Kraftwerk:* muss in der nächsten Stufe ganz stillgelegt werden."),
-        tr("**Letzte Stufe:** Jeder Protest gegen eine neue Anlage kostet {0} Punkte – damit am Ende niemand bedenkenlos alles vollbaut.", cfg['final_backlash_penalty']),
+        tr("**Protest:** Jeder Bau-Token kann Proteste auslösen. *Neue Anlage:* Was steht, läuft weiter, aber in der nächsten Stufe könnt ihr nichts davon dazubauen. *Altes Kraftwerk:* Es muss in der nächsten Stufe ganz vom Netz."),
+        tr("**Letzte Stufe:** Ein Protest stoppt {0} % von dem, was ihr in dieser Stufe von der Technologie geplant habt. Es wird nicht gebaut und nicht bezahlt, aber die Token sind weg. Bei alten Kraftwerken geht dieser Teil vom Netz. Das Risiko für euren Plan steht auf jeder Karte im Tab „Bauen“; die Karte „Akzeptanz & Teilhabe“ halbiert es.", de(100 * cfg.get('final_backlash_cut', 0.5), 0)),
     ])
 
     # ------------------------------------------------------------------ 9 tips
     section(tr("Tipps für den Start"))
     ui.markdown(
-        tr("1. **Erst testen, dann fertig melden.** Der Simulator kennt keinen Zufall – plant Reserve ein.\n2. **Bau-Token aufbrauchen** – übrige verfallen.\n3. **Wind und Sonne allein reichen nicht.** An windstillen Winterabenden muss trotzdem Strom da sein. Haltet die gesicherte Leistung über der Spitzenlast.\n4. **Batterien helfen für Stunden, nicht für Wochen.** Für lange Flauten braucht ihr Gas, Biomasse oder Wasserstoff.\n5. **Früh an Wasserstoff denken:** Er wirkt erst eine Stufe nach dem Einfluss-Token. Eigener Wasserstoff braucht drei Bausteine (Elektrolyse, Speicher, umgerüstete Gasturbinen), Import das Wasserstoff-Netz. Ohne Wasserstoff wird 2045 kaum klimaneutral.\n6. **Stufe 2 ist der große Sprung:** viel mehr Verbrauch, viel weniger Kohle – schon in Stufe 1 vorsorgen.\n7. **CO₂ Stufe für Stufe senken:** Die Grenze für den Ausstoß sinkt jede Stufe (oben in der Übersicht: „CO₂-Ziel“). Gaskraftwerke laufen, wann immer sie gebraucht werden – weniger CO₂ gibt es nur mit mehr Ökostrom, Speichern, Wasserstoff-Umrüstung oder durch Stilllegen alter Kraftwerke.")
+        tr("1. **Wind und Sonne zuerst.** Je mehr eures Verbrauchs sie decken, desto weniger Gas und Importe braucht ihr. Das senkt CO₂ und Kosten zugleich.\n2. **Erst testen, dann fertig melden.** Der Simulator kennt keinen Zufall – plant Reserve ein.\n3. **Übrige Bau-Token verfallen.** Am Anfang lohnt es sich, alle zu nutzen: Was ihr früh baut, hilft in jeder späteren Stufe.\n4. **Wind und Sonne allein reichen nicht.** An windstillen Winterabenden muss trotzdem Strom da sein. Achtet auf die Ampeln der gesicherten Leistung.\n5. **Batterien helfen für Stunden, nicht für Wochen.** Für lange Flauten braucht ihr Gas, Biomasse oder Wasserstoff.\n6. **Wasserstoff ist für die letzten Prozent.** Er ist teuer, und die Karten wirken erst eine Stufe später – denkt früh daran. Ohne Wasserstoff wird 2045 kaum klimaneutral.\n7. **Günstige Kraftwerke laufen zuerst.** Alte Gaskraftwerke laufen deshalb vor den H₂-Turbinen. Wer weniger CO₂ will, muss sie nach und nach stilllegen.\n8. **Stufe 2 ist der große Sprung:** viel mehr Verbrauch, viel weniger Kohle. Sorgt schon in Stufe 1 vor.\n9. **Die CO₂-Grenze sinkt jede Stufe** (oben in der Übersicht: „CO₂-Ziel“). Importe zählen nicht als CO₂-frei.")
     ).classes("w-full")
 
     # ------------------------------------------------------------------ 10 model
@@ -376,7 +380,7 @@ def build_rules(cfg: dict, current: int | None = None, team: dict | None = None,
         _bullets([
             tr("Deutschland als ein Netz ohne Engpässe, alle **8.760 Stunden** eines Jahres. Die Nachbarländer sind vereinfacht als ein Markt abgebildet, mit ihrem eigenen Wetter und Verbrauch, einem Speicher (Wasserkraft in Norwegen und den Alpen) und einer festen Abnahme für deutschen Überschuss."),
             tr("In jeder Stunde laufen die **günstigsten** Anlagen zuerst. Speicher laden bei Überschuss und liefern bei Knappheit. Das Modell kennt das ganze Jahr im Voraus."),
-            tr("**Kosten** = Investitionen (verteilt über die Lebensdauer, 5 % Zins) + Betriebskosten + Brennstoff und CO₂ + Importe − Exporterlöse + Kredit- und Einfluss-Kosten, geteilt durch den Verbrauch. Alte Anlagen zählen nur mit ihren Betriebskosten. Fehlender Strom wird als Schaden angezeigt (10.000 €/MWh), kostet aber nur Versorgungs-Punkte, keine Kosten-Punkte."),
+            tr("**Kosten** = Investitionen (verteilt über die Lebensdauer, 5 % Zins) + Wartung und Personal + Brennstoff und CO₂ + Importe − Exporterlöse + Kredit- und Einfluss-Kosten, geteilt durch den Verbrauch des Jahres. Alte Anlagen sind bezahlt, kosten aber weiter Wartung und Personal. Versorgungslücken kosten Versorgungs-Punkte, keine Kosten-Punkte."),
             tr("**CO₂-frei** = (Verbrauch + Export − Import − fossiler Strom) ÷ Verbrauch, höchstens 100 %. CO₂-frei sind Wind, Sonne, Wasser, Biomasse, Wasserstoff und die Hälfte der Abfallverbrennung."),
             tr("**CO₂-Ausstoß** zählt nur in Deutschland, wie im Klimaschutzgesetz. Das CO₂ der Importe wird getrennt angezeigt."),
             tr("**Klimaschutz-Punkte** = der schlechtere Wert aus den Punkten für den Anteil und für den Ausstoß. So helfen Exporte nicht gegen zu viel CO₂ und Importe nicht gegen einen zu kleinen Anteil."),

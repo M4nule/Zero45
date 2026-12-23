@@ -205,7 +205,8 @@ class Runtime:
         now = time.time()
         entry = core.log_simulation(st, tid, snap["teams"][tid]["draft"], summary, ev, now)
         self.sim[tid] = {"summary": summary, "dispatch": disp, "eval": ev, "stage": st["stage"],
-                         "cap": core.portfolio(snap, tid), "time": now, "prev": prev, "plan": plan, "no": entry["no"]}
+                         "cap": core.portfolio(snap, tid), "time": now, "prev": prev, "plan": plan, "no": entry["no"],
+                         "build": dict(snap["teams"][tid]["draft"]["build"])}
         self.touch()
         return None
 
@@ -309,6 +310,7 @@ def load_all():
                 for t in st["teams"].values():
                     t["submitted"] = False
                     t["status"] = "bearbeitet"
+                    (t.get("draft") or {}).pop("backlash", None)   # drawn again when the stage is closed
             elif st.get("phase") == "results":   # interrupted recalculation of failed teams: offer it again
                 for t in st["teams"].values():
                     if t["status"] == "wird berechnet":

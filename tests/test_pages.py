@@ -96,6 +96,9 @@ async def test_team_plays_two_stages():
         team.find(kind=ui.button, content="Simulieren").click()
         await tick(1.5)
         await team.should_see("Ergebnis der Simulation")
+        await team.should_see("Am meisten Punkte kostet euch")              # the tip, in the simulator too
+        await team.should_see("Kosten nach Bereichen")
+        await team.should_see("Füllstand der Speicher")
         await team.should_see("Ganzes Jahr")                         # week buttons under the chart
         assert rt.state["teams"][tid]["sims_used"] == 1
 
@@ -109,7 +112,7 @@ async def test_team_plays_two_stages():
 
         await close_stage(host, rt)                        # all ready: no question
         await tick()
-        await team.should_see("Das Jahr ist gelaufen")     # result pop-up on the team page
+        await team.should_see("So lief das Jahr")     # result pop-up on the team page
         await host.should_see("Rangliste")
         await host.should_see("Beste Stufe: Rot")
         assert len(rt.state["teams"][tid]["history"]) == 1
@@ -221,8 +224,26 @@ async def test_projector_follows_the_game():
         await tick()
         await beamer.should_see("Auswertung: Wege der Teams")
         await beamer.should_see("Zum Gespräch")
+        await beamer.should_see("Wofür die Bau-Token ausgegeben wurden")
         await host.open("/host")
         await host.should_see("Wichtige Entscheidungen")
+        await host.should_see("Alle Ergebnisse als Excel")
+        # after the award ceremony every team device shows the final view, with downloads
+        await team.should_see("Spiel beendet")
+        await team.should_see("Auswertung: Wege der Teams")
+        team.find(marker="download_xlsx").click()
+        await tick(0.3)
+        team.find(kind=ui.tab, content="Bauen").click()      # the plan of the last stage, from its start (plan_view)
+        await team.should_see("Das Spiel ist beendet. Hier seht ihr euren Plan der letzten Stufe.")
+        await team.open(f"/auswertung/{rt.pin}")            # printable page: the game's teams may open it
+        await team.should_see("Zero45 – Auswertung")
+        await team.should_see("Drucken / als PDF speichern")   # printed with the button, no automatic dialog
+        from ptz.server import final                          # this page's CSS must show it again on screen (app.PRINT_CSS)
+        assert "@media screen { .ptz-final .ptz-noprint { display: flex" in final.PRINT_PAGE_CSS
+        await team.should_see("Was der Zufall brachte")
+        stranger = new_user()
+        await stranger.open(f"/auswertung/{rt.pin}")       # nobody else
+        await stranger.should_see("Die Auswertung gibt es am Ende des Spiels")
 
 
 async def test_new_game_page():

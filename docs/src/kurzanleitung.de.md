@@ -26,8 +26,8 @@ Ihr plant als Team den Strom für Deutschland bis 2045 – in {{ n_stages }} Stu
 - **Batterien, Biomasse-Flex:** für Stunden, nicht für Wochen.
 - **Neue Gasturbinen:** gesicherte Leistung; mit Wasserstoff-Karte auf H₂ umrüstbar (dann CO₂-frei).
 - **Wasserstoff:** eigene Elektrolyse + Kaverne (Demonstrationsprogramm) oder Import (Wasserstoff-Netz).
-- **Kredit:** bis {{ borrow }} Extra-Token pro Stufe, +{{ borrow_pct }} % Kosten.
-- **Protest:** jeder Token kann Protest auslösen → Technik eine Stufe gesperrt; in der letzten Stufe −{{ penalty }} Punkte. Breit bauen!
+- **Kredit:** bis {{ borrow }} Extra-Token pro Stufe, +{{ borrow_pct }} % Kosten – nur für genutzte.
+- **Protest:** jeder Token kann Protest auslösen → Technik eine Stufe gesperrt; in der letzten Stufe wird stattdessen {{ backlash_cut }} % des Plans nicht gebaut. Breit bauen!
 
 ## 4 · Einfluss-Karten ({{ influence_start }} Token zu Beginn, weitere je {{ influence_price }} Bau-Token)
 
@@ -63,12 +63,13 @@ Ihr plant als Team den Strom für Deutschland bis 2045 – in {{ n_stages }} Stu
 
 ## 7 · Tipps
 
-1. Erst testen, dann fertig melden – der Simulator kennt keinen Zufall, plant Reserve ein.
-2. Bau-Token aufbrauchen, übrige verfallen. Früh bauen wirkt in allen späteren Stufen.
-3. Stufe 2 ist der große Sprung: viel mehr Verbrauch, kaum noch Kohle.
-4. Für 2040/45 an Wasserstoff denken – die Karten wirken erst eine Stufe später.
-5. Das CO₂-Ziel sinkt jede Stufe: alte Gaskraftwerke rechtzeitig ersetzen.
-6. Unter dem Diagramm springen Knöpfe zu den wichtigen Wochen; ein Klick auf eine „Warum?“-Zeile zeigt die passende Woche.
-7. Mehrere Geräte pro Team: Geräte-Symbol oben → QR-Code oder Team-Code für das zweite Gerät.
+1. Wind und Sonne zuerst: je mehr sie decken, desto weniger CO₂ und Kosten.
+2. Erst testen, dann fertig melden – der Simulator kennt keinen Zufall, plant Reserve ein.
+3. Übrige Bau-Token verfallen. Früh bauen wirkt in allen späteren Stufen.
+4. Stufe 2 ist der große Sprung: viel mehr Verbrauch, kaum noch Kohle.
+5. Wasserstoff ist teuer und für die letzten Prozent: Elektrolyse braucht Überschuss; Infrastruktur-Karten wirken erst eine Stufe später.
+6. Das CO₂-Ziel sinkt jede Stufe. Alte Gaskraftwerke laufen vor den H₂-Turbinen, weil sie billiger sind: nach und nach stilllegen. Importe zählen nicht als CO₂-frei.
+7. Unter dem Diagramm springen Knöpfe zu den wichtigen Wochen; ein Klick auf eine „Warum?“-Zeile zeigt die passende Woche. „Kosten nach Bereichen“ zeigt, was euren Strom teuer macht.
+8. Mehrere Geräte pro Team: Geräte-Symbol oben → QR-Code oder Team-Code für das zweite Gerät.
 
 </div>

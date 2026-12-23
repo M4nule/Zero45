@@ -6,8 +6,6 @@ The settings for a new game are in settings.py, the results of all teams in stan
 from __future__ import annotations
 
 import asyncio
-import csv
-import io
 import time
 
 from nicegui import ui
@@ -15,20 +13,13 @@ from nicegui import ui
 from ptz.engine.model import assumptions, demand_total_twh
 from ptz.game import core
 from ptz.i18n import tr
-from ptz.server import rules, runtime, standings
+from ptz.server import export, final, rules, runtime, standings
 from ptz.server.facilitator import facilitator_card
 from ptz.server.settings import system_check_row
 from ptz.server.theme import PHASE_DE, SEP, STAGE_LABELS, de, join_address, qr_svg
 from ptz.server.widgets import ask, show_timer, team_link_dialog, team_link_url
 
 HOST_CSS = "<style>.ptz-host { font-size: 18px; } .ptz-host .q-table td, .ptz-host .q-table th { font-size: 1.05rem; }</style>"
-
-
-def csv_cell(v):
-    """Neutralise spreadsheet formulas in text cells (CSV injection via team names)."""
-    if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r"):
-        return "'" + v
-    return v
 
 
 # ----------------------------------------------------------------------------- dashboard
@@ -174,7 +165,11 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
                     tr("Neue Teams können beitreten.") if closed else tr("Danach können keine neuen Teams beitreten. Angemeldete Teams spielen weiter."))
             ui.button(tr("Regeln zeigen"), icon="menu_book",
                       on_click=lambda: ui.navigate.to(f"/regeln?pin={st['pin']}", new_tab=True)).props("outline")
-            ui.button(tr("Ergebnisse als CSV"), icon="download", on_click=export_csv).props("flat")
+            if ph == "finished":
+                final.downloads_row(st)
+            else:
+                ui.button(tr("Ergebnisse als Excel"), icon="download", on_click=lambda: ui.download.content(
+                    export.results_xlsx(st), export.file_name(st, "xlsx"))).props("flat")
 
     @ui.refreshable
     def lobby_box():
@@ -326,22 +321,6 @@ def build_host(rt: runtime.Runtime, join_urls: list[str]):
         standings.results_content(st)
         if st["phase"] == "finished":
             standings.debrief(st)
-
-    def export_csv():
-        buf = io.StringIO()
-        w = csv.writer(buf, delimiter=";")
-        w.writerow([tr("Team"), tr("Stufe"), tr("Jahr"), tr("Punkte Versorgung"), tr("Punkte Klimaschutz"), tr("davon Anteil"), tr("davon Ausstoß"),
-                    tr("Punkte Kosten"), tr("Lücken-Stunden"),
-                    tr("CO2-frei %"), tr("Erzeugungs- und Speicherkosten €/MWh"), tr("CO2 Mt"), tr("g CO2/kWh"), tr("g CO2/kWh mit Import-CO2"), tr("Gegenreaktion")])
-        for t in st["teams"].values():
-            for h in t["history"]:
-                w.writerow([csv_cell(x) for x in
-                            [t["name"], h["stage"] + 1, h["year"], h["points"]["reliability"], h["points"]["clean"],
-                             h.get("clean_detail", {}).get("share", ""), h.get("clean_detail", {}).get("co2", ""),
-                             h["points"]["cost"], h["summary"]["lole_hours"], h["summary"]["clean_share"],
-                             h["cost"]["eur_per_mwh"], h["summary"]["co2_mt"], round(core.co2_intensity(h["summary"])), round(core.co2_intensity_with_imports(h["summary"])),
-                             " ".join(h["backlash"])]])
-        ui.download.content(buf.getvalue().encode("utf-8-sig"), f"zero45_{st['pin']}.csv")
 
     note_view = {"open": True}   # the facilitator card stays open or closed across redraws
 

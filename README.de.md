@@ -132,7 +132,7 @@ identisch. Seiten ohne Spiel (Startseite, Anmeldung der Spielleitung) starten au
    Kraftwerke, setzen Einfluss-Token ein und testen mit dem **Dispatch-Simulator**
    (normales Wetterjahr, begrenzte Anzahl Versuche; die Tabelle „Eure Testläufe“ listet alle Tests der Stufe mit
    Punkten und Kennzahlen, der beste ist mit ★ markiert, und „Wiederherstellen“ setzt den Plan eines früheren Tests
-   zurück, ohne eine Simulation zu verbrauchen). Rechts zeigt „Dein Kraftwerkspark“ die gesicherte
+   zurück, ohne eine Simulation zu verbrauchen). Rechts zeigt „Euer Kraftwerkspark“ die gesicherte
    Leistung: Puffer nur mit Kraftwerken (grau), dazu zwei Ampeln: mit Speicher & Flex (grün ab +10 %)
    und mit Speicher, Flex & Leitungen (grün ab +30 %). Details hinter dem Info-Knopf. Auf Wasserstoff
    umgerüstete Gasturbinen zählen nur so weit als gesichert, wie Import und voller Speicher sie zwei
@@ -144,7 +144,7 @@ identisch. Seiten ohne Spiel (Startseite, Anmeldung der Spielleitung) starten au
    zeigt nur, was alle sehen dürfen – keine Team-Links oder -Codes, keine Steuerung, keine Adressen: in der Lobby
    QR-Code, PIN und Teamnamen; in der Bauphase den großen Timer, wie viele Teams fertig sind, was neu ist und die Ziele
    der Stufe als Kacheln (5 Punkte, dazu was für 3 Punkte nötig ist); nach der Berechnung ein **Pop-up mit den
-   Zufallsereignissen** (Wetterjahr, Nachfrage, Katastrophe ab welcher Woche, welche Teams eine Gegenreaktion hatten
+   Zufallsereignissen** (Wetterjahr, Nachfrage, Katastrophe ab welcher Woche, welche Teams Proteste hatten
    oder durch Klimaresilienz geschützt waren), danach Rangliste, Ziele der nächsten Stufe und Diagramme; am Ende
    Siegertreppchen und Auswertung.
    **Woche abspielen (optional):** Mit dem Schalter „Woche abspielen“ (Spieleinstellungen oder während des Spiels auf
@@ -163,16 +163,28 @@ identisch. Seiten ohne Spiel (Startseite, Anmeldung der Spielleitung) starten au
    **Fehlgeschlagene Teams neu berechnen** – mit denselben Ereignissen wie für alle anderen. Ohne Neuberechnung
    bekommen diese Teams für die Stufe keine Punkte. Eine einzelne Berechnung bricht spätestens nach 10 Minuten ab.
 5. **Ergebnisse**: Rangliste, Punkte je Kategorie, Strommix- und Kraftwerkspark-Vergleich auf dem Beamer; jedes
-   Team sieht seine Details mit Diagramm und einen 💡 Tipp: was am meisten Punkte gekostet hat (z. B. größte
-   CO₂-Quelle) und was sich in der nächsten Stufe ändert. Die Knöpfe unter dem Diagramm (auch im Simulator) springen zu
+   Team sieht seine Details mit Diagramm und einen 💡 Tipp: was am meisten Punkte kostet und welcher Hebel in seiner Lage
+   am meisten bringt (z. B. „Legt einen Teil der alten Gaskraftwerke still“), ohne Mengen – derselbe Tipp wie im
+   Simulator. Die Hebel sind mit dem Modell an 24 Situationen aus echten Spielen geprüft (`ptz/game/tips.py`). Darunter:
+   was sich in der nächsten Stufe ändert, und die „Warum?“-Zeilen (knappste Stunde oder größte Lücke, Strommix,
+   verlorener Wind- und Sonnenstrom ab 5 % und eine zum Wasserstoff, z. B. kaum genutzte H₂-Turbinen). Die Punkte-Kästen zeigen die Grenzen auf beiden
+   Seiten des Ergebnisses mit dem Abstand. **„Kosten nach Bereichen“** teilt die €/MWh auf: Investitionen (neue
+   Anlagen), Wartung & Personal (alle Anlagen), Brennstoff, CO₂-Preis, Importe minus Exporte, Wasserstoff-Import,
+   Einfluss-Programme und Kredit.
+   Die Knöpfe unter dem Diagramm (auch im Simulator) springen zu
    den wichtigen Wochen – größte Versorgungslücke, Katastrophe, Dunkelflaute, wenigster Wind, Spitzenlast, meiste
    fossile Erzeugung und weitere –, jeweils mit Datum und Kennzahl; Knöpfe für dieselbe Woche werden zusammengefasst.
    Ein Klick auf eine „Warum?“-Zeile unter den Punkten zeigt die passende Woche.
 6. Nächste Stufe – insgesamt 4 Stufen: JETZT–2030, 2031–2035, 2036–2040, 2041–2045.
-7. **Auswertung** (Spielende, Beamer-Ansicht und Spielleitungs-Seite): je Team eine Linie über die Stufen für CO₂,
-   Kosten und Stunden mit Stromlücke (gestrichelt: der Wert für 5 Punkte), eine Tabelle der wichtigsten Entscheidungen
-   (was jedes Team gebaut hat, Einfluss-Karten und wann, bis wann es Kohle behielt, Gegenreaktionen) und Fragen fürs
-   Gespräch.
+7. **Auswertung** (Spielende): je Team eine Linie über die Stufen für den Anteil von Wind und Sonne, CO₂, Kosten und
+   Stunden mit Stromlücke (gestrichelt: der Wert für 5 Punkte), wofür jedes Team seine Bau-Token ausgegeben hat (mit
+   Kredit, gekauften Einfluss-Token und verfallenen Token), die Kosten der letzten Stufe aufgeteilt je Team, eine Tabelle
+   der wichtigsten Entscheidungen (was jedes Team gebaut hat, Einfluss-Karten und wann, bis wann es Kohle behielt,
+   Proteste) und Fragen fürs Gespräch. Sie erscheint auf dem Beamer, auf der Spielleitungs-Seite und – sobald die
+   Spielleitung **„Spiel beenden & Siegerehrung“** klickt – auf jedem Team-Gerät (Tab „Endstand“). Downloads dort und
+   auf der Spielleitungs-Seite: **drucken / als PDF speichern** (Seite `/auswertung/<PIN>`, A4, für die Spielleitung und
+   die Teams des Spiels) und **alle Ergebnisse als Excel** (Rangliste, jede Stufe jedes Teams mit Kennzahlen,
+   Kostenaufteilung und Entscheidungen, Kraftwerksparks, Zufall).
 
 Wenn ein Handy die Seite neu lädt, kommt das Team automatisch zurück. Spielstände werden laufend
 im Ordner `games/` gespeichert und nach einem Neustart fortgesetzt.
@@ -202,12 +214,13 @@ Link weitergegeben wurde. Die Höchstzahl der Teams lässt sich während des Spi
      2039/40; 2045: Netto-Treibhausgasneutralität – die Abfallverbrennung allein stößt ~5 Mt aus).
   5 Punkte nur bei Erreichen der politischen Ziele (Anteil 2030: 80 %, 2045 nahe 100 %).
 - **Bezahlbarkeit:** Erzeugungs- und Speicherkosten in €/MWh – **ohne Netze, Umlagen, Steuern**,
-  daher nicht mit dem Strompreis vergleichbar (Investitionen als Annuität, fixe und variable
-  Betriebskosten, Brennstoff, CO₂-Preis, Importkosten abzüglich Exporterlösen, Kreditaufschlag,
-  Kosten gekaufter Einfluss-Token). Bestehende Anlagen gehen nur mit ihren fixen Betriebskosten ein.
-  Der Schaden durch nicht gedeckten Bedarf (10.000 €/MWh) wird angezeigt, zählt aber
-  nicht mehr für die Kosten-Punkte – eine Versorgungslücke kostet nur die Versorgungs-Punkte, nicht doppelt.
-- **Abzug:** −2 Punkte je neuer Technologie mit gesellschaftlicher Gegenreaktion in der letzten Stufe.
+  daher nicht mit dem Strompreis vergleichbar (Investitionen als Annuität, Wartung und Personal, variable
+  Kosten, Brennstoff, CO₂-Preis, Importkosten abzüglich Exporterlösen, Kreditaufschlag,
+  Kosten gekaufter Einfluss-Token). Bestehende Anlagen gehen nur mit Wartung und Personal ein.
+  Nicht gedeckter Bedarf (10.000 €/MWh im Modell) zählt nicht für die Kosten-Punkte – eine Versorgungslücke kostet nur die Versorgungs-Punkte, nicht doppelt.
+- **Proteste in der letzten Stufe** kosten keine Punkte: Sie stoppen die Hälfte dessen, was in dieser Stufe von der
+  Technologie geplant war (nicht gebaut, nicht bezahlt; bei einem alten Kraftwerk geht die Hälfte vom Netz). Bis
+  Dezember 2026 kostete jeder −2 Punkte – ältere Spielstände zeigen diesen Abzug weiter an.
 - Angezeigt (nicht bepunktet): CO₂-Emissionen kumuliert in Gt, CO₂ je kWh (g/kWh, wie beim UBA; zusätzlich
   mit dem CO₂ der Importe).
 
@@ -215,7 +228,7 @@ Link weitergegeben wurde. Die Höchstzahl der Teams lässt sich während des Spi
 - **Bau-Token**: 1 Token = 10 Mrd. € Investition (einstellbar), 18 / 18 / 17 / 17 je Stufe – vorne
   mehr, wie der reale Investitionsbedarf (eigene Schätzung für den EEG-Ausbaupfad bei Wind und PV: ≈ 204 / 157 / 120 / 74 Mrd. €).
   Wie viele GW ein Token bringt, folgt aus den realen Kosten (z. B. ~7 GW Onshore-Wind, ~21 GW
-  Freiflächen-PV). Kredit-Token möglich (+20 % Kosten).
+  Freiflächen-PV). Kredit-Token möglich (+20 % Kosten, nur für genutzte).
 - **Bestehende Kraftwerke** (Kohle, Gas, Biomasse; Laufwasser läuft fest mit): per Schieberegler weiterbetreiben
   oder endgültig stilllegen. Kohle folgt dem gesetzlichen Ausstiegspfad (KVBG) und läuft, solange sie
   behalten wird, in jeder Stunde mit mindestens 15 % Leistung (Fernwärme, Tagebau-Logistik); sie kann
@@ -243,11 +256,11 @@ Link weitergegeben wurde. Die Höchstzahl der Teams lässt sich während des Spi
   ~3,7 TWh H₂ je Token) und **auf H₂ umgerüstete Gasturbinen** (Umrüstung der neu gebauten
   Gasturbinen, 120 €/kW ohne Token, ~41 %; danach nur noch Wasserstoff, kein Erdgas). Rundweg ≈ 25 %.
   Umrüsten geht erst, wenn Elektrolyse und Speicher gebaut oder in der Stufe eingeplant sind (oder Import
-  über das Wasserstoff-Netz kommt). Freischaltung jeweils ab der Folgestufe: „Demonstrationsprogramm
+  über das Wasserstoff-Netz kommt). Freischaltung jeweils ab der nächsten Stufe: „Demonstrationsprogramm
   Wasserstoff“ → Elektrolyse, Speicher, Umrüstung; „Wasserstoff-Netz & Import“ → Speicher, Umrüstung,
   Import (keine Elektrolyse). Das Spiel zeigt an,
   wie viele Tage der volle Speicher die H₂-Turbinen versorgt, und warnt, wenn ein Baustein fehlt.
-- **Import & Export**: Kuppelleitungen zu den Nachbarländern (25 / 28 / 32 / 35 GW, angelehnt an den
+- **Import & Export**: Leitungen zu den Nachbarländern (25 / 28 / 32 / 35 GW, angelehnt an den
   TYNDP; mit „Netzausbau Europa“ +10 GW). Verfügbarkeit, Preis und CO₂ der Importe folgen stündlich der
   Knappheit bei den Nachbarn (aus deren Wetter und Verbrauch, TYNDP): bei europaweiter Dunkelflaute ist
   Import knapp und teuer. Die Nachbarn kaufen deutschen Strom, wenn sie ihn brauchen, und nehmen
@@ -255,7 +268,7 @@ Link weitergegeben wurde. Die Höchstzahl der Teams lässt sich während des Spi
   (Wasserkraft in Norwegen und den Alpen) nimmt Überschuss auf und gibt ihn später teurer zurück.
   Importkosten und Exporterlöse gehen in die Kosten ein; das CO₂ der Importe wird getrennt
   angezeigt (nicht in der deutschen Bilanz, wie in der amtlichen Statistik).
-- **Flexible Verbraucher** (nur mit Einfluss-Token, ab der Folgestufe): E-Autos und Wärmepumpen
+- **Flexible Verbraucher** (nur mit Einfluss-Token – eine Politik-Karte, wirkt also ab der Stufe, in der sie gespielt wird): E-Autos und Wärmepumpen
   verschieben Verbrauch innerhalb eines Tages (5 / 10 / 15 / 20 GW, Energie für 4 h Volllast), die Industrie verzichtet bei
   Knappheit (4 / 6 / 8 / 10 GW, 300 €/MWh, höchstens 200 Volllaststunden im Jahr). Ohne Token gibt es
   keine Lastflexibilität.
@@ -263,13 +276,16 @@ Link weitergegeben wurde. Die Höchstzahl der Teams lässt sich während des Spi
   Wasserstoff-Netz & Import (Pipeline-H₂ für umgerüstete Gasturbinen ab 2035: 15 / 30 / 45 GW H₂
   ≈ 6 / 12 / 18 GW Strom, zu 140 / 125 / 110 €/MWh H₂ ≈ 4,2 / 3,8 / 3,3 €/kg – Annahme im Rahmen der Studien EWI 2025 und Fraunhofer HYPAT 2024, siehe DATA_SOURCES.md), Akzeptanz & Teilhabe,
   Netzausbau Europa, Flexible Verbraucher – je einmal pro Spiel. 2 zu Beginn; weitere kosten je 2 Bau-Token, das Geld
-  zählt als Programmkosten in den Erzeugungs- und Speicherkosten.
+  zählt als Programmkosten in den Erzeugungs- und Speicherkosten. Zwei Gruppen: **Politik & Gesellschaft** (Akzeptanz,
+  Innovation, Klimaresilienz, Flexible Verbraucher) wirkt ab der Stufe, in der die Karte gespielt wird; **Infrastruktur**
+  (beide Wasserstoff-Karten, Netzausbau Europa) erst ab der nächsten Stufe. Karten ohne Wirkung in der letzten Stufe
+  (Infrastruktur, Beschleunigte Innovation) lassen sich dort nicht spielen.
 - **Spielregeln & Überblick**: Seite `/regeln` (Link auf der Startseite, Tab „Regeln“ bei den Teams,
   Knopf „Regeln zeigen“ bei der Spielleitung für den Beamer). Alle Zahlen kommen aus den aktuellen
   Spiel-Einstellungen.
 - **Zufall**: Wetterjahr (normal 2008: 60 %, schwierig 1995: 30 %, extremer Winter 2009: 10 % –
   einstellbar), Nachfrageschock, Katastrophen
-  (Sturm/Hochwasser, kalte Dunkelflaute, Hitze/Dürre) – für alle Teams gleich. Gegenreaktionen
+  (Sturm/Hochwasser, kalte Dunkelflaute, Hitze/Dürre) – für alle Teams gleich. Proteste
   und Lerneffekte sind teamspezifisch.
 
 ---
@@ -514,7 +530,7 @@ politische Empfehlung**. Bei der Besprechung der Ergebnisse bitte beachten:
 - **Daten und Annahmen** spiegeln amtliche Quellen mit Stand 2026 (TYNDP 2024, BNetzA, NEP, PyPSA technology-data) und
   werden altern. Alle Werte mit Quelle stehen in `ptz/config/assumptions.yaml`; eigene Setzungen sind mit
   `ASSUMPTION` markiert.
-- **Zufall** (Wetterjahr, Nachfrage, Katastrophen, Gegenreaktionen) entscheidet in einem einzelnen Spiel viel – wie in
+- **Zufall** (Wetterjahr, Nachfrage, Katastrophen, Proteste) entscheidet in einem einzelnen Spiel viel – wie in
   der Wirklichkeit.
 
 Ausführlicher (Kalibrierung, Vergleich mit offiziellen Szenarien, Fragen und Antworten): Hintergrund-Dokument in `docs/`.

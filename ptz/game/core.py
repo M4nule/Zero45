@@ -35,17 +35,17 @@ LABELS = TDict({
     "gas_new": "Neue Gasturbinen (H₂-ready)", "biomass_flex": "Biomasse-Flexibilisierung",
     "coal": "Kohle (Braun- & Steinkohle)", "gas": "Bestehende Gaskraftwerke", "biomass": "Biomasse/Biogas",
     "ror": "Laufwasser", "gas_new_h2": "Gasturbinen auf H₂ umgerüstet", "waste": "Abfallverbrennung",
-    "trade": "Import/Export (Kuppelleitungen)",
+    "trade": "Import/Export (Leitungen ins Ausland)",
     "onwind_old": "Onshore-Wind (Bestand)", "offwind_old": "Offshore-Wind (Bestand)",
-    "battery_old": "Großbatterien (Bestand, 1-h-Speicher)", "phs": "Pumpspeicher", "other_fossil": "Öl & sonstige Konventionelle",
+    "battery_old": "Großbatterien (Bestand, 1-h-Speicher)", "phs": "Pumpspeicher", "other_fossil": "Öl & Sonstige",
     "reserve": "Netz- & Kapazitätsreserve",
 })
 _hi = assumptions()["technologies"]["h2_import"]
 _eff = assumptions()["technologies"]["gas_new"]["efficiency"]
 INFLUENCE = TDict({   # one sentence each (cards and rules); details in INFLUENCE_DETAIL. Order = display order.
     # policy & society
-    "social": ("Akzeptanz & Teilhabe", "Halbiert das Risiko gesellschaftlicher Gegenreaktionen – ab dieser Stufe."),
-    "innovation": ("Beschleunigte Innovation", "Doppelte Kostensenkung durch eigene Bauprojekte – ab dieser Stufe."),
+    "social": ("Akzeptanz & Teilhabe", "Halbiert das Risiko von Protesten – ab dieser Stufe."),
+    "innovation": ("Beschleunigte Innovation", "Eure Bauprojekte machen neue Anlagen doppelt so schnell billiger – ab dieser Stufe."),
     "resilience": ("Klimaresilienz", "Halbiert die Folgen von Katastrophen (auch Dunkelflaute, Hitze) – ab dieser Stufe."),
     # technology & infrastructure
     "h2_demo": ("Demonstrationsprogramm Wasserstoff",
@@ -54,17 +54,26 @@ INFLUENCE = TDict({   # one sentence each (cards and rules); details in INFLUENC
                 "Umrüstung (keine Elektrolyse) – ab der nächsten Stufe."),
     "grid_eu": ("Netzausbau Europa", f"+{assumptions()['trade']['grid_eu_bonus_mw'] / 1e3:.0f} GW Leitungen ins Ausland "
                 "für Import und Export – ab der nächsten Stufe."),
-    "flex": ("Flexible Verbraucher", "E-Autos, Wärmepumpen und Industrie passen ihren Verbrauch an – ab der nächsten Stufe."),
+    "flex": ("Flexible Verbraucher", "E-Autos, Wärmepumpen und Industrie passen ihren Verbrauch an – ab dieser Stufe."),
 })
-INFLUENCE_GROUPS = [("Politik & Gesellschaft", ["social", "innovation", "resilience"]),
-                    ("Technik & Infrastruktur", ["h2_demo", "h2_grid", "grid_eu", "flex"])]
+# (heading, when the cards take effect, cards). Policy works at once; infrastructure needs building time.
+INFLUENCE_GROUPS = [("Politik & Gesellschaft", "wirkt ab dieser Stufe", ["social", "innovation", "resilience", "flex"]),
+                    ("Infrastruktur", "wirkt ab der nächsten Stufe (Bauzeit)", ["h2_demo", "h2_grid", "grid_eu"])]
+# cards that cannot do anything in the last stage: infrastructure comes too late, and learning only lowers the cost of
+# later builds
+NO_EFFECT_LAST = TDict({
+    "h2_demo": "Wirkt erst ab der nächsten Stufe – in der letzten Stufe ohne Wirkung.",
+    "h2_grid": "Wirkt erst ab der nächsten Stufe – in der letzten Stufe ohne Wirkung.",
+    "grid_eu": "Wirkt erst ab der nächsten Stufe – in der letzten Stufe ohne Wirkung.",
+    "innovation": "Senkt nur die Kosten späterer Bauprojekte – in der letzten Stufe ohne Wirkung.",
+})
 INFLUENCE_DETAIL = TDict({
     "h2_demo": "Elektrolyse gibt es nur mit dieser Karte. Sie läuft mit dem Strom eurer neuen Wind- und Solaranlagen oder mit Ökostrom-Überschuss.",
-    "h2_grid": "Teuer, aber CO₂-frei. Import: " + "; ".join(
+    "h2_grid": "Teuer, aber CO₂-frei: H₂-Turbinen laufen erst, wenn günstigere Kraftwerke nicht reichen. Import: " + "; ".join(
         f"{y}: {_hi['capacity_mw'][y] / 1e3:.0f} GW H₂ (≈ {_hi['capacity_mw'][y] * _eff / 1e3:.0f} GW Strom) "
         f"zu {_hi['price'][y]:.0f} €/MWh H₂" for y in sorted(_hi["capacity_mw"]) if _hi["capacity_mw"][y] > 0) + ".",
     "flex": "Verbrauch wird innerhalb eines Tages verschoben; die Industrie verzichtet bei Knappheit (ab 300 €/MWh). "
-            "Wächst mit jeder Stufe.",
+            "Regeln und Tarife statt Bauprojekte – deshalb sofort wirksam; wächst mit jeder Stufe.",
 })
 PHASES = ["lobby", "build", "resolving", "results", "finished"]
 STATE_VERSION = 5   # bump when the saved state format changes (older saved games are not loaded)
@@ -216,6 +225,13 @@ def tokens_left(game: dict, tid: str) -> int:
     return tokens_total(game, tid) - sum(game["teams"][tid]["draft"]["build"].values())
 
 
+def credit_used(game: dict, tid: str) -> int:
+    """Credit tokens the plan really needs (beyond the normal build tokens). Only these cost money; credit that was
+    taken but not used is given back when the stage is closed."""
+    d = game["teams"][tid]["draft"]
+    return min(d["borrow"], max(0, d["borrow"] - tokens_left(game, tid)))
+
+
 H2_TECHS = ("h2_package", "h2_storage")
 
 
@@ -232,16 +248,16 @@ def h2_available(game: dict, tid: str, tech: str | None = None) -> bool:
 def can_build(game: dict, tid: str, tech: str) -> tuple[bool, str]:
     team = game["teams"][tid]
     if tech in team["blocked"]:
-        return False, tr("Gesellschaftliche Gegenreaktion – in dieser Stufe gesperrt")
+        return False, tr("Nach Protesten in dieser Stufe gesperrt")
     if tech in H2_TECHS and not h2_available(game, tid, tech):
         if tech == "h2_package":
-            return False, tr("Erst nach dem Demonstrationsprogramm Wasserstoff (ab der Folgestufe)")
-        return False, tr("Erst nach Demonstrationsprogramm Wasserstoff oder Wasserstoff-Netz (ab der Folgestufe)")
+            return False, tr("Erst nach der Karte „Demonstrationsprogramm Wasserstoff“ (ab der nächsten Stufe)")
+        return False, tr("Erst nach einer der beiden Wasserstoff-Karten (ab der nächsten Stufe)")
     if tech == "biomass_flex":
         year = stage_years()[game["stage"]]
         add = (team["draft"]["build"]["biomass_flex"] + 1) * mw_per_token(team, tech, year, game["cfg"])
         if team["cap"]["biomass_flex"] + add > flex_max(game, tid) + 1:
-            return False, tr("Flexibilisierung höchstens bis zur dreifachen Leistung der weiterbetriebenen Biomasse")
+            return False, tr("Höchstens das Dreifache der Biomasse-Leistung, die ihr weiterbetreibt")
     return True, ""
 
 
@@ -259,7 +275,11 @@ def change_build(game: dict, tid: str, tech: str, delta: int) -> str | None:
             return why
         if tokens_left(game, tid) < delta:
             return tr("Keine Bau-Token mehr übrig.")
+    full = tech == "gas_new" and converts_all(game, tid)
     d["build"][tech] = max(0, d["build"][tech] + delta)
+    if tech == "gas_new":   # a conversion slider at full stays at full when turbines are added or taken back
+        mx = max_convert(game, tid)
+        d["convert_mw"] = mx if full else min(d["convert_mw"], mx)
     return None
 
 
@@ -277,8 +297,19 @@ def set_keep(game: dict, tid: str, tech: str, mw: float) -> str | None:
     return None
 
 
-def max_convert(game: dict, tid: str) -> float:
+def plan_view(game: dict, tid: str) -> dict:
+    """The team as the plan of the current stage sees it. After the stage was booked, team["cap"], ["learn"] and
+    ["blocked"] already hold the result, but the draft stays (until the next stage starts; for good after the last
+    stage): use the values from the start of the stage so the plan is not added a second time."""
     team = game["teams"][tid]
+    start = team.get("stage_start")
+    if start and team["history"] and team["history"][-1]["stage"] == game["stage"]:
+        return {**team, **start}
+    return team
+
+
+def max_convert(game: dict, tid: str) -> float:
+    team = plan_view(game, tid)
     if not h2_available(game, tid):
         return 0.0
     year = stage_years()[game["stage"]]
@@ -286,9 +317,25 @@ def max_convert(game: dict, tid: str) -> float:
     return float(new_gas)
 
 
+CONVERT_STEP = 60.0   # MW: closer to the maximum than this counts as "all" (the slider has steps of 0.1 GW)
+
+
+def converts_all(game: dict, tid: str) -> bool:
+    """Does the plan convert all new gas turbines to hydrogen (and is there anything to convert)?"""
+    mx = max_convert(game, tid)
+    return mx > 0 and game["teams"][tid]["draft"]["convert_mw"] >= mx - CONVERT_STEP
+
+
+def unconverted_mw(game: dict, tid: str) -> float:
+    """New gas turbines that would still burn natural gas although the team could convert them."""
+    if not h2_ready(game, tid):
+        return 0.0
+    return max(0.0, max_convert(game, tid) - effective_convert(game, tid))
+
+
 def h2_capacity_planned(game: dict, tid: str, tech: str = "h2_package") -> float:
     """Existing capacity plus tokens drafted this stage (tokens > 0 is enough to count as planned)."""
-    team = game["teams"][tid]
+    team = plan_view(game, tid)
     return team["cap"].get(tech, 0.0) + team["draft"]["build"].get(tech, 0)
 
 
@@ -299,11 +346,12 @@ def h2_ready(game: dict, tid: str) -> bool:
 
 def effective_convert(game: dict, tid: str) -> float:
     """Conversion that actually happens: limited by new gas available, needs electrolysis and storage."""
-    team = game["teams"][tid]
+    team = plan_view(game, tid)
     if not h2_ready(game, tid):
         return 0.0
     year = stage_years()[game["stage"]]
     new_gas = team["cap"]["gas_new"] + team["draft"]["build"]["gas_new"] * mw_per_token(team, "gas_new", year, game["cfg"])
+    new_gas -= backlash_cut(game, tid).get("gas_new", 0.0)
     return float(max(0.0, min(team["draft"]["convert_mw"], new_gas)))
 
 
@@ -312,8 +360,9 @@ def set_convert(game: dict, tid: str, mw: float) -> str | None:
         return tr("Die Bauphase ist geschlossen.")
     team = game["teams"][tid]
     if mw > 0 and not h2_ready(game, tid):
-        return (tr("Umrüstung braucht Wasserstoff: Elektrolyse und Speicher (gebaut oder in dieser Stufe geplant) oder Import über das Wasserstoff-Netz."))
-    team["draft"]["convert_mw"] = float(min(max(0.0, mw), max_convert(game, tid)))
+        return (tr("Umrüsten geht erst mit Wasserstoff: aus Elektrolyse und Speicher (gebaut oder in dieser Stufe geplant) oder über das Wasserstoff-Netz."))
+    mx = max_convert(game, tid)
+    team["draft"]["convert_mw"] = float(mx if mw >= mx - CONVERT_STEP and mw > 0 else max(0.0, mw))
     return None
 
 
@@ -324,7 +373,7 @@ def set_borrow(game: dict, tid: str, n: int) -> str | None:
     n = int(min(max(0, n), game["cfg"]["max_borrow_tokens"]))
     used = sum(d["build"].values())
     if game["cfg"]["build_tokens"][game["stage"]] + n - d["influence_bought"] * game["cfg"]["influence_token_price"] < used:
-        return tr("Erst Bau-Token zurücknehmen.")
+        return tr("Nehmt erst Bau-Token zurück.")
     d["borrow"] = n
     return None
 
@@ -364,9 +413,23 @@ def set_influence(game: dict, tid: str, key: str, on: bool) -> str | None:
         return None
     if key in d["influence_new"]:
         return None
+    blocked = card_blocked(game, key)
+    if blocked:
+        return blocked
     if team["influence_tokens"] - len(d["influence_new"]) <= 0:
         return tr("Kein Einfluss-Token frei.")
     d["influence_new"].append(key)
+    return None
+
+
+def is_last_stage(game: dict) -> bool:
+    return game["stage"] >= game["cfg"]["stages"] - 1
+
+
+def card_blocked(game: dict, key: str) -> str | None:
+    """Why this card cannot be played now (None = it can): in the last stage, cards without any effect are blocked."""
+    if is_last_stage(game) and key in NO_EFFECT_LAST:
+        return NO_EFFECT_LAST[key]
     return None
 
 
@@ -378,6 +441,54 @@ def toggle_influence(game: dict, tid: str, key: str) -> str | None:
 def influence_active(game: dict, tid: str, key: str) -> bool:
     team = game["teams"][tid]
     return key in team["influence_used"] or key in team["draft"]["influence_new"]
+
+
+# ----------------------------------------------------------------------------- public backlash (protests)
+def backlash_probability(game: dict, tid: str, tech: str) -> float:
+    """Chance of protests against this technology with the current plan: new plants per token built this stage,
+    existing plants if they are kept at all. The card "Akzeptanz & Teilhabe" halves it."""
+    cfg = game["cfg"]
+    if not cfg.get("backlash_enabled", True):
+        return 0.0
+    d = game["teams"][tid]["draft"]
+    f = 0.5 if influence_active(game, tid, "social") else 1.0
+    risk = cfg["backlash_risk"].get(tech, "none")
+    if tech in NEW_TECHS:
+        n = d["build"].get(tech, 0)
+        p = cfg["backlash_rates_new"][risk] * f
+        return 1 - (1 - p) ** n if n > 0 else 0.0
+    if tech in EXISTING:
+        return cfg["backlash_rates_existing"][risk] * f if d["keep"].get(tech, 0) > 0 else 0.0
+    return 0.0
+
+
+def draw_backlash(game: dict, tid: str) -> list[str]:
+    """Technologies hit by protests this stage (team-specific chance, reproducible from the game seed)."""
+    rng = _rng(game, "backlash", tid, game["stage"])
+    out = []
+    for t in NEW_TECHS + EXISTING:
+        x = rng.random()               # one number per technology: the draw does not depend on the other plans
+        if x < backlash_probability(game, tid, t):
+            out.append(t)
+    return out
+
+
+def backlash_cut(game: dict, tid: str) -> dict[str, float]:
+    """Last stage: MW that protests stopped (half of what was planned this stage for a new technology, half of what
+    was kept for an existing plant). Only after the stage was closed - the simulator never knows about protests."""
+    if game["phase"] == "build" or not is_last_stage(game):
+        return {}
+    team = plan_view(game, tid)
+    d = team["draft"] or {}
+    frac = float(game["cfg"].get("final_backlash_cut", 0.5))
+    year = stage_years()[game["stage"]]
+    out = {}
+    for t in d.get("backlash") or []:
+        if t in NEW_TECHS and d["build"].get(t, 0) > 0:
+            out[t] = frac * d["build"][t] * mw_per_token(team, t, year, game["cfg"])
+        elif t in EXISTING and d["keep"].get(t, 0) > 0:
+            out[t] = frac * d["keep"][t]
+    return out
 
 
 def apply_ageing(cap: dict, start_cap: dict, year: int) -> dict:
@@ -417,20 +528,23 @@ def h2_import_cap(game: dict, tid: str, year: int | None = None) -> float:
     return float(assumptions()["technologies"]["h2_import"]["capacity_mw"][year])
 
 
-def flex_caps(game: dict, tid: str, year: int | None = None) -> dict[str, float]:
-    """Flexible consumers (influence "flex"): active from the stage after the card was played."""
+def flex_caps(game: dict, tid: str, year: int | None = None, draft: bool = True) -> dict[str, float]:
+    """Flexible consumers (influence "flex", a policy card): active from the stage in which the card is played.
+    draft=False: only cards played in earlier stages (capacities at the start of the stage, also after booking)."""
     team = game["teams"][tid]
     year = year or stage_years()[game["stage"]]
+    idx = stage_years().index(year)
     used = team["influence_used"].get("flex")
-    if used is None or used >= stage_years().index(year):
+    chosen_now = draft and idx == game["stage"] and "flex" in ((team.get("draft") or {}).get("influence_new") or [])
+    if not chosen_now and (used is None or used > idx or (not draft and used == idx)):
         return {"flex_shift": 0.0, "flex_shed": 0.0}
     fl = assumptions()["flexibility"]
     return {"flex_shift": float(fl["shift_mw"][year]), "flex_shed": float(fl["shed_mw"][year])}
 
 
 def portfolio(game: dict, tid: str, aged: bool = True) -> dict:
-    """Capacities (MW) that would be in operation this stage with the current draft."""
-    team = game["teams"][tid]
+    """Capacities (MW) that would be in operation this stage with the current draft (after booking: the result)."""
+    team = plan_view(game, tid)
     d = team["draft"]
     year = stage_years()[game["stage"]]
     cap = dict(team["cap"])
@@ -438,6 +552,8 @@ def portfolio(game: dict, tid: str, aged: bool = True) -> dict:
         cap[t] = team["cap"][t] + d["build"][t] * mw_per_token(team, t, year, game["cfg"])
     for k in EXISTING:
         cap[k] = d["keep"][k]
+    for t, mw in backlash_cut(game, tid).items():   # last stage: protests stop half of what was planned
+        cap[t] = max(0.0, cap[t] - mw)
     # flexibilisation only works at biomass plants that are kept
     cap["biomass_flex"] = min(cap["biomass_flex"], flex_max(game, tid))
     conv = effective_convert(game, tid)
@@ -469,9 +585,10 @@ def flex_max(game: dict, tid: str) -> float:
 
 def flex_built(game: dict, tid: str) -> float:
     """Biomass flexibilisation MW owned after this stage's draft (independent of how much biomass is kept)."""
-    team = game["teams"][tid]
+    team = plan_view(game, tid)
     year = stage_years()[game["stage"]]
-    return team["cap"]["biomass_flex"] + team["draft"]["build"]["biomass_flex"] * mw_per_token(team, "biomass_flex", year, game["cfg"])
+    return (team["cap"]["biomass_flex"] + team["draft"]["build"]["biomass_flex"] * mw_per_token(team, "biomass_flex", year, game["cfg"])
+            - backlash_cut(game, tid).get("biomass_flex", 0.0))
 
 
 # capacity that can be dispatched on demand (storage at full power; wind and sun count zero, run-of-river half)
@@ -521,15 +638,15 @@ def h2_warnings(cap: dict) -> list[str]:
     if tu and not st and not imp:
         out.append(tr("Umgerüstete Gasturbinen ohne Wasserstoff-Speicher liefern keinen Strom."))
     if tu and st and not el and not imp:
-        out.append(tr("Ohne Elektrolyse bleibt der Wasserstoff-Speicher leer – die H₂-Turbinen liefern nichts."))
+        out.append(tr("Ohne Elektrolyse bleibt der Wasserstoff-Speicher leer, und die H₂-Turbinen liefern nichts."))
     if tu and imp and not st and cap["gas_new_h2"] > cap["h2_import"] * e * 1.05:
-        out.append(tr("Der Import reicht nur für {0:.0f} GW eurer H₂-Turbinen gleichzeitig – für Spitzen braucht ihr zusätzlich einen Speicher.", cap['h2_import'] * e / 1e3))
+        out.append(tr("Das Wasserstoff-Netz versorgt höchstens {0:.0f} GW eurer H₂-Turbinen gleichzeitig. Für Spitzen braucht ihr zusätzlich einen Speicher.", cap['h2_import'] * e / 1e3))
     if el and not st:
-        out.append(tr("Elektrolyse ohne Speicher: Der Wasserstoff kann nicht aufbewahrt werden."))
+        out.append(tr("Elektrolyse ohne Speicher: Ihr könnt den Wasserstoff nicht aufheben."))
     if st and not el and not tu and not imp:
-        out.append(tr("Ein Speicher allein nützt nichts – es fehlen Elektrolyse und umgerüstete Gasturbinen."))
+        out.append(tr("Ein Speicher allein nützt nichts. Es fehlen Elektrolyse und umgerüstete Gasturbinen."))
     if (el or imp) and st and not tu:
-        out.append(tr("Wasserstoff wird erzeugt und gespeichert, aber nicht verstromt – es fehlen umgerüstete Gasturbinen."))
+        out.append(tr("Ihr erzeugt und speichert Wasserstoff, macht aber keinen Strom daraus. Es fehlen umgerüstete Gasturbinen."))
     return out
 
 
@@ -548,14 +665,21 @@ def cap_groups(cap: dict) -> dict[str, float]:
     return {g: sum(cap.get(k, 0.0) for k in ks) for g, ks in CAP_GROUPS.items()}
 
 
+def old_pv_share(game: dict, tid: str, stage: int, cap: dict | None) -> dict[str, float]:
+    """Share of the start fleet in a stage's PV capacity (the model has one block per PV type for old and new)."""
+    team, year = game["teams"][tid], stage_years()[stage]
+    return {k: min(1.0, old_fleet(team, k, year) / cap[k]) for k in ("solar_utility", "solar_rooftop")
+            if (cap or {}).get(k, 0.0) > 1}
+
+
 def stage_start_cap(game: dict, tid: str) -> dict:
     """Capacities at the start of the current stage (before this stage's decisions)."""
-    team = game["teams"][tid]
+    team = plan_view(game, tid)
     year = stage_years()[game["stage"]]
     cap = dict(team["cap"])
     cap.update(fixed_capacities(year))
     cap["trade"] = trade_cap(game, tid, year)
-    cap.update(flex_caps(game, tid, year))
+    cap.update(flex_caps(game, tid, year, draft=False))
     cap["h2_import"] = h2_import_cap(game, tid, year)
     return apply_ageing(cap, team["start_cap"], year)
 
@@ -571,7 +695,8 @@ def draft_summary(game: dict, tid: str) -> dict:
     retire = {k: allowed[k] - d["keep"][k] for k in EXISTING if allowed[k] - d["keep"][k] > 1}
     forced = {"coal": team["cap"]["coal"] - allowed["coal"]} if team["cap"]["coal"] - allowed["coal"] > 1 else {}
     return {"builds": builds, "retire": retire, "forced": forced, "convert": effective_convert(game, tid),
-            "influence": list(d["influence_new"]), "tokens_left": tokens_left(game, tid),
+            "influence": list(d["influence_new"]),
+            "tokens_left": tokens_left(game, tid) - (d["borrow"] - credit_used(game, tid)),   # normal tokens only
             "influence_free": team["influence_tokens"] - len(d["influence_new"]), "borrow": d["borrow"]}
 
 
@@ -655,7 +780,7 @@ def describe_luck(luck: dict | None) -> str:
     if not luck:
         return ""
     parts = [tr("Wetterjahr {0} ({1})", luck['weather_year'], WEATHER_TEXT[weather_level(luck)]),
-             tr("Nachfrage {0} %", ("+" if luck['demand_shock'] >= 0 else "−") + num(abs(luck['demand_shock']) * 100, 1))]
+             tr("Verbrauch {0} %", ("+" if luck['demand_shock'] >= 0 else "−") + num(abs(luck['demand_shock']) * 100, 1))]
     ev = luck.get("event")
     if ev:
         week = ev["start"] // 168 + 1
@@ -674,11 +799,13 @@ def system_cost(game: dict, tid: str, cap: dict, summary: dict, pending_investme
     team = game["teams"][tid]
     year = stage_years()[game["stage"]]
     tech = a["technologies"]
-    capex = fom_new = 0.0
+    capex = fom_new = programme = 0.0
     for inv in team["investments"] + pending_investments:
         base = inv["eur"] if "eur" in inv else inv["mw"] * 1e3 * inv["eur_kw"]
         capex += base * annuity(inv["lifetime"])
         fom_new += base * inv["fom"] / 100
+        if inv["tech"] == "influence":
+            programme += base * annuity(inv["lifetime"])
     exp = a["existing_params"]
     fb = a["fixed_blocks"]
     fom_exist = (cap["coal"] * exp["coal"]["fom_eur_kw"] + cap["gas"] * exp["gas"]["fom_eur_kw"]
@@ -689,8 +816,7 @@ def system_cost(game: dict, tid: str, cap: dict, summary: dict, pending_investme
     for key, t in [("onwind_old", "onwind"), ("offwind_old", "offwind"), ("solar_utility", "solar_utility"),
                    ("solar_rooftop", "solar_rooftop")]:
         fom_exist += old_fleet(team, key, year) * 1e3 * tech[t]["invest"][year] * tech[t]["fom"] / 100
-    d = team["draft"]
-    premium = d["borrow"] * game["cfg"]["token_value_bn"] * 1e9 * game["cfg"]["borrow_premium"] / 5
+    premium = credit_used(game, tid) * game["cfg"]["token_value_bn"] * 1e9 * game["cfg"]["borrow_premium"] / 5
     # Damage from unserved energy (value of lost load) is reported, but it is NOT part of the
     # cost score: a supply gap already costs the reliability points, it should not cost the cost points as well.
     nse = summary["unserved_twh"] * 1e6 * a["voll_eur_per_mwh"]
@@ -698,7 +824,37 @@ def system_cost(game: dict, tid: str, cap: dict, summary: dict, pending_investme
     served = max(summary["served_twh"], 1e-6) * 1e6
     return {"capex_bn": capex / 1e9, "fom_bn": (fom_new + fom_exist) / 1e9, "opex_bn": summary["opex_bn"],
             "borrow_bn": premium / 1e9, "blackout_bn": nse / 1e9, "total_bn": total / 1e9,
+            "programme_bn": programme / 1e9,   # part of capex_bn: bought influence tokens
             "eur_per_mwh": total / served}
+
+
+COST_PARTS = TDict({   # key -> label of the cost breakdown (order = display order)
+    "invest": "Investitionen (nur neue Anlagen)", "fom": "Wartung & Personal (alle Anlagen)", "fuel": "Brennstoff & variable Kosten",
+    "co2": "CO₂-Preis", "trade": "Importe minus Exporte", "h2_import": "Wasserstoff-Import",
+    "programme": "Einfluss-Programme", "borrow": "Kreditaufschlag"})
+
+
+def cost_parts(summary: dict, cost: dict) -> dict[str, float]:
+    """The generation and storage costs split up (EUR bn/yr; they add up to cost["total_bn"]): investments, fixed O&M,
+    fuel, CO₂ price, imports minus exports, hydrogen imports, influence programmes, credit surcharge."""
+    from ptz.engine.model import FOSSIL, co2_intensity as tech_co2
+    year = summary.get("year") or stage_years()[0]
+    det = summary.get("opex_detail_bn") or {}
+    g = summary.get("generation_twh", {})
+    ci = tech_co2(year)
+    co2 = sum(g.get(k, 0.0) * ci[k] for k in FOSSIL) * assumptions()["prices"]["co2"][year] / 1e3   # Mt x €/t -> bn
+    trade = det.get("import", 0.0) + det.get("export", 0.0)
+    h2 = det.get("h2_import", 0.0)
+    fuel = cost.get("opex_bn", 0.0) - trade - h2 - co2
+    programme = cost.get("programme_bn", 0.0)
+    return {"invest": cost.get("capex_bn", 0.0) - programme, "fom": cost.get("fom_bn", 0.0), "fuel": fuel, "co2": co2,
+            "trade": trade, "h2_import": h2, "programme": programme, "borrow": cost.get("borrow_bn", 0.0)}
+
+
+def per_mwh(bn: float, summary: dict) -> float:
+    """EUR bn per year -> EUR per MWh of served demand (like eur_per_mwh)."""
+    served = max(summary.get("served_twh", 0.0), 1e-6)
+    return bn * 1e3 / served
 
 
 def points_higher_better(value: float, thresholds: list) -> int:
@@ -739,9 +895,10 @@ def stage_investments(game: dict, tid: str) -> list:
     year = stage_years()[game["stage"]]
     tech = assumptions()["technologies"]
     out = []
+    cut = backlash_cut(game, tid)          # what protests stopped is not built and not paid
     for t in NEW_TECHS:
         if d["build"][t] > 0:
-            mw = d["build"][t] * mw_per_token(team, t, year, game["cfg"])
+            mw = d["build"][t] * mw_per_token(team, t, year, game["cfg"]) - cut.get(t, 0.0)
             out.append({"tech": t, "mw": mw, "eur_kw": invest_eur_kw(t, year) * team["learn"][t],
                         "stage": game["stage"], "lifetime": tech[t]["lifetime"], "fom": tech[t]["fom"]})
     if d.get("influence_bought"):
@@ -911,6 +1068,8 @@ def apply_stage_result(game: dict, tid: str, summary: dict) -> dict:
     cap_store = portfolio(game, tid, aged=False)   # teams keep un-aged values; ageing is applied per stage year
     invs = stage_investments(game, tid)
     flex = flex_built(game, tid)          # before learning changes MW per token
+    cut = backlash_cut(game, tid)         # (also before learning)
+    start = {"cap": dict(team["cap"]), "learn": dict(team["learn"]), "blocked": list(team["blocked"])}
     rng = _rng(game, "team", tid, s)
 
     # learning (team-specific)
@@ -924,21 +1083,8 @@ def apply_stage_result(game: dict, tid: str, summary: dict) -> dict:
             team["learn"][t] *= (1 - r) ** n
             learn_change[t] = round(1 - (1 - r) ** n, 4)
 
-    # backlash (team-specific)
-    backlash = []
-    if cfg["backlash_enabled"]:
-        social = influence_active(game, tid, "social")
-        for t in NEW_TECHS:
-            n = d["build"][t]
-            if n > 0:
-                p = cfg["backlash_rates_new"][cfg["backlash_risk"][t]] * (0.5 if social else 1.0)
-                if rng.random() < 1 - (1 - p) ** n:
-                    backlash.append(t)
-        for k in EXISTING:
-            if d["keep"][k] > 0:
-                p = cfg["backlash_rates_existing"][cfg["backlash_risk"][k]] * (0.5 if social else 1.0)
-                if rng.random() < p:
-                    backlash.append(k)
+    # backlash (team-specific): drawn when the stage was closed (see close_stage)
+    backlash = list(d["backlash"]) if "backlash" in d else draw_backlash(game, tid)
 
     # influence bookkeeping
     for key in d["influence_new"]:
@@ -949,16 +1095,15 @@ def apply_stage_result(game: dict, tid: str, summary: dict) -> dict:
         if key == "h2_demo" and team.get("electrolysis_from") is None:
             team["electrolysis_from"] = s + 1
 
-    final = s == cfg["stages"] - 1
-    penalty = cfg["final_backlash_penalty"] * len([t for t in backlash if t in NEW_TECHS]) if final else 0
-    team["penalty"] += penalty
+    penalty = 0   # since Dec 2026 protests in the last stage stop half of the plan instead of costing points
     co2 = summary["co2_mt"]
     rec = {
         "stage": s, "year": stage_years()[s], "summary": summary, "cost": ev["cost"], "points": ev["points"],
         "clean_detail": ev.get("clean_detail", {}),
         "stage_points": sum(ev["points"].values()), "penalty": penalty,
         "cap": {k: round(v, 1) for k, v in cap.items()}, "build": dict(d["build"]), "keep": dict(d["keep"]),
-        "convert_mw": effective_convert(game, tid), "borrow": d["borrow"], "backlash": backlash, "learning": learn_change,
+        "convert_mw": effective_convert(game, tid), "borrow": d["borrow"], "backlash": backlash,
+        "backlash_cut_mw": {t: round(mw, 1) for t, mw in cut.items()}, "learning": learn_change,
         "influence_new": list(d["influence_new"]), "co2_mt": co2, "co2_cum_gt": co2 * 5 / 1000,
     }
     team["history"].append(rec)
@@ -967,6 +1112,7 @@ def apply_stage_result(game: dict, tid: str, summary: dict) -> dict:
     cap_store["biomass_flex"] = cap["biomass_flex"]
     team["cap"] = cap_store
     team["blocked"] = backlash
+    team["stage_start"] = start   # the plan view until the next stage starts (see plan_view)
     return rec
 
 
@@ -996,6 +1142,30 @@ def cumulative_co2_gt(team: dict) -> float:
     return sum(h["co2_cum_gt"] for h in team["history"])
 
 
+def stage_tokens(game: dict, team: dict, h: dict) -> dict[str, int]:
+    """How a team used its build tokens in a booked stage: tokens per technology, "influence" (tokens paid for bought
+    influence tokens), "borrow" (credit tokens) and "unused" (expired)."""
+    cfg = game["cfg"]
+    s = h["stage"]
+    out = {t: int(n) for t, n in h["build"].items() if n}
+    price = cfg["influence_token_price"]
+    bought = sum(inv["eur"] for inv in team["investments"] if inv["tech"] == "influence" and inv["stage"] == s)
+    n_bought = int(round(bought / (price * cfg["token_value_bn"] * 1e9))) if bought else 0
+    out["influence"] = n_bought * price
+    out["borrow"] = int(h.get("borrow", 0))
+    out["unused"] = max(0, cfg["build_tokens"][s] + out["borrow"] - sum(h["build"].values()) - out["influence"])
+    return out
+
+
+def token_use(game: dict, team: dict) -> dict[str, int]:
+    """stage_tokens added up over the whole game."""
+    tot: dict[str, int] = {}
+    for h in team["history"]:
+        for k, v in stage_tokens(game, team, h).items():
+            tot[k] = tot.get(k, 0) + v
+    return tot
+
+
 def leaderboard(game: dict) -> list[dict]:
     rows = []
     for t in game["teams"].values():
@@ -1015,6 +1185,7 @@ def start_stage(game: dict):
     game["timer_end"] = time.time() + mins * 60 if mins and mins > 0 else None
     for tid in game["teams"]:
         game["teams"][tid]["sims_extra"] = 0      # extra simulations from the host only count for one stage
+        game["teams"][tid].pop("stage_start", None)
         reset_draft(game, tid)
 
 
@@ -1027,6 +1198,9 @@ def close_stage(game: dict) -> dict:
         t["ready"] = False
         t["status"] = "wird berechnet"
         t["draft"]["convert_mw"] = effective_convert(game, tid)   # validate edge cases at close
+        t["draft"]["borrow"] = credit_used(game, tid)             # unused credit is given back
+        # protests are drawn now (before the calculation): in the last stage they stop half of what was planned
+        t["draft"]["backlash"] = draw_backlash(game, tid)
         t["rev"] = t.get("rev", 0) + 1
     luck = draw_luck(game)
     game["luck"][game["stage"]] = luck
@@ -1061,75 +1235,50 @@ def load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-# ----------------------------------------------------------------------------- learning tip after a stage
-CO2_SOURCES = TDict({"coal": "Kohle", "gas": "alte Gaskraftwerke", "gas_new": "neue Gasturbinen (Erdgas)",
-               "other_fossil": "Öl & Sonstige", "reserve": "Reservekraftwerke", "waste": "Abfallverbrennung"})
-CO2_ADVICE = TDict({"coal": "Kohle früher stilllegen.",
-              "gas": "Alte Gaskraftwerke reduzieren und durch Wasserstoff-Turbinen, Speicher oder mehr Ökostrom "
-                     "ersetzen – solange die Ampeln der gesicherten Leistung grün bleiben.",
-              "gas_new": "Neue Gasturbinen auf Wasserstoff umrüsten (Einfluss-Karte nötig) – mit genug Wasserstoff, "
-                         "sonst fehlen sie in der Dunkelflaute.",
-              "other_fossil": "Mehr Ökostrom und Speicher, damit die teuren Altanlagen seltener laufen.",
-              "reserve": "Mehr gesicherte Leistung, damit die Reserve seltener einspringen muss.",
-              "waste": "Abfallverbrennung ist fest – an anderer Stelle CO₂ sparen."})
+# ----------------------------------------------------------------------------- facts for the tips (ptz.game.tips)
+def wind_solar_twh(summary: dict) -> float:
+    """Electricity from wind and sun in Germany (existing and new plants, after curtailment)."""
+    g = summary.get("generation_twh", {})
+    return sum(g.get(k, 0.0) for k in ("onwind", "offwind", "solar_utility", "solar_rooftop"))
 
 
-def _de(x: float, d: int = 0) -> str:
-    return num(x, d)
+def wind_solar_share(summary: dict) -> float:
+    """Wind and sun as % of demand - the main lever for climate and cost points."""
+    d = summary.get("demand_twh") or 0.0
+    return 100.0 * wind_solar_twh(summary) / d if d > 0 else 0.0
 
 
-def stage_tip(cfg: dict, s: int, summary: dict, ev: dict, cap: dict | None = None, sim: bool = False) -> list[str]:
-    """One or two plain-language hints: what cost the most points this stage, and what changes next stage.
-    cap: capacities of the stage (for the hydrogen check); sim: simulator forecast (present tense, no outlook)."""
-    from ptz.engine.model import co2_intensity as tech_co2, demand_total_twh
-    pts, det, cost = ev["points"], ev.get("clean_detail") or {}, ev["cost"]
-    year = stage_years()[s]
-    out = []
-    worst = min(("reliability", "clean", "cost"), key=lambda k: pts[k])   # ties: reliability first
-    if pts[worst] >= 5:
-        out.append(tr("Alle drei Ziele erreicht – stark!"))
-    elif worst == "reliability":
-        args = (summary['lole_hours'], _de(summary['max_unserved_gw'], 1))
-        txt = (tr("Am meisten Punkte kostet die Versorgung: {0} Stunden mit Lücke, größte {1} GW. ", *args) if sim
-               else tr("Am meisten Punkte kostete die Versorgung: {0} Stunden mit Lücke, größte {1} GW. ", *args))
-        turb = (cap or {}).get("gas_new_h2", 0.0)
-        if turb > 1000 and h2_firm(cap) < turb - 1000:
-            args = (_de(turb / 1e3), _de(h2_firm(cap) / 1e3))
-            txt += (tr("Eure H₂-Turbinen ({0} GW) haben nur für etwa {1} GW genug Wasserstoff – mehr Speicher oder Import, oder weniger umrüsten.", *args) if sim
-                    else tr("Eure H₂-Turbinen ({0} GW) hatten nur für etwa {1} GW genug Wasserstoff – mehr Speicher oder Import, oder weniger umrüsten.", *args))
-        else:
-            txt += tr("Mehr gesicherte Leistung einplanen – Gasturbinen, Biomasse-Flexibilisierung oder Speicher.")
-        if not sim:
-            txt += tr(" Der Simulator rechnet nur ein normales Jahr – plant Puffer für schwierige Jahre (Ampeln grün).")
-        out.append(txt)
-    elif worst == "clean":
-        if "co2" in det and det["co2"] <= det["share"]:
-            ci, g = tech_co2(year), summary.get("generation_twh", {})
-            src = {k: g.get(k, 0.0) * ci[k] for k in CO2_SOURCES if k in ci}
-            top = max(src, key=src.get)
-            args = (_de(summary['co2_mt'], 1), _de(cfg['co2_mt_thresholds'][s][0]), CO2_SOURCES[top], _de(src[top], 1), CO2_ADVICE[top])
-            out.append(tr("Am meisten Punkte kostet der Klimaschutz – es zählt der Ausstoß: {0} Mt, für 5 Punkte höchstens {1} Mt. Größte Quelle: {2} ({3} Mt). {4}", *args) if sim
-                       else tr("Am meisten Punkte kostete der Klimaschutz – es zählte der Ausstoß: {0} Mt, für 5 Punkte höchstens {1} Mt. Größte Quelle: {2} ({3} Mt). {4}", *args))
-        else:
-            args = (_de(summary['clean_share'], 1), _de(cfg['clean_thresholds'][s][0]), _de(summary.get('import_twh', 0)))
-            out.append(tr("Am meisten Punkte kostet der Klimaschutz – es zählt der Anteil: {0} % CO₂-frei, für 5 Punkte mindestens {1} %. Importe ({2} TWh) und fossiler Strom zählen nicht – mehr eigener Ökostrom hilft, Exporte zählen mit.", *args) if sim
-                       else tr("Am meisten Punkte kostete der Klimaschutz – es zählte der Anteil: {0} % CO₂-frei, für 5 Punkte mindestens {1} %. Importe ({2} TWh) und fossiler Strom zählen nicht – mehr eigener Ökostrom hilft, Exporte zählen mit.", *args))
+def has_surplus(summary: dict) -> bool:
+    """Was there green surplus to speak of (curtailment >= 3 % of possible wind and solar)? Electrolysis needs it."""
+    curt = summary.get("curtailment_twh", 0.0)
+    return curt > 5 and curt >= 0.03 * (wind_solar_twh(summary) + curt)
+
+
+def tip_context(game: dict, tid: str, stage: int | None = None, build: dict | None = None, real: bool = False) -> dict:
+    """What a team had in a stage, for tips that fit its situation (ptz.game.tips): hydrogen cards in effect
+    (grid = pipeline imports, demo = own electrolysis; h2_pending = chosen, but not in effect yet), whether it is the
+    last stage, the build tokens of the stage, technologies blocked after protests; real=True (results, not the
+    simulator): the weather level of the year."""
+    team = game["teams"][tid]
+    s = game["stage"] if stage is None else stage
+    used = team.get("influence_used", {})
+    now = (team.get("draft") or {}).get("influence_new", []) if s == game["stage"] else []
+    cards = ("h2_grid", "h2_demo")
+    # results: the next stage counts, where a card played in this stage works; simulator: what works right now
+    played = {k: k in used and used[k] < s + (1 if real else 0) for k in cards}
+    pending = any(k in now or k in used and used[k] <= s for k in cards) and not any(played.values())
+    luck = game["luck"][s] if real else None
+    last = s >= game["cfg"]["stages"] - 1
+    if real:      # protests of this stage block the technology in the next one (last stage: nothing comes after it)
+        rec = next((h for h in team["history"] if h["stage"] == s), {})
+        blocked = [] if last else list(rec.get("backlash") or [])
     else:
-        blocks = {tr("Investitionen"): cost.get("capex_bn", 0), tr("fixe Betriebskosten"): cost.get("fom_bn", 0),
-                  tr("Brennstoff, CO₂ & Importe"): cost.get("opex_bn", 0)}
-        top = max(blocks, key=blocks.get)
-        advice = {tr("Investitionen"): tr("Günstige Technologien (Wind an Land, Freiflächen-PV) liefern am meisten Strom je Token – teure Anlagen nur, wo sie gebraucht werden."),
-                  tr("fixe Betriebskosten"): tr("Nicht mehr gebrauchte Altanlagen kosten Betriebskosten – stilllegen prüfen."),
-                  tr("Brennstoff, CO₂ & Importe"): tr("Erdgas, Kohle, CO₂-Preis und Importe sind teuer – mehr Wind und Sonne senken sie.")}[top]
-        args = (_de(cost['eur_per_mwh']), _de(cfg['cost_thresholds'][s][0]), top, advice)
-        out.append(tr("Am meisten Punkte kostet die Bezahlbarkeit: {0} €/MWh, für 5 Punkte höchstens {1} €. Größter Block: {2}. {3}", *args) if sim
-                   else tr("Am meisten Punkte kostete die Bezahlbarkeit: {0} €/MWh, für 5 Punkte höchstens {1} €. Größter Block: {2}. {3}", *args))
-    if sim:   # forecast: no outlook on the next stage
-        return out
-    if s + 1 < cfg["stages"]:
-        y1 = stage_years()[s + 1]
-        grow = 100 * (demand_total_twh(y1) / demand_total_twh(year) - 1)
-        target = (tr(", CO₂-Ziel ≤ {0} Mt", _de(cfg['co2_mt_thresholds'][s + 1][0])) if cfg.get("co2_mt_thresholds")
-                  else tr(", Ziel ≥ {0} % CO₂-frei", _de(cfg['clean_thresholds'][s + 1][0])))
-        out.append(tr("Nächste Stufe ({0}–{1}): Verbrauch {2}{3} %{4}, Kohle höchstens {5} GW.", y1 - 4, y1, '+' if grow >= 0 else '', _de(grow), target, _de(assumptions()['existing_params']['coal_max_mw'][y1] / 1e3)))
-    return out
+        blocked = list(plan_view(game, tid).get("blocked") or [])
+    return {**played, "h2_pending": pending, "last": last, "build": build or {}, "blocked": blocked, "real": real,
+            "weather": weather_level(luck) if luck else None}
+
+
+def h2_power_price(year: int) -> float:
+    """€ per MWh of electricity from imported hydrogen in a converted turbine (fuel only)."""
+    a = assumptions()["technologies"]
+    return a["h2_import"]["price"][year] / a["gas_new"]["efficiency"]

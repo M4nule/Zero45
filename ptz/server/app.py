@@ -20,7 +20,7 @@ from nicegui import app, context, ui
 from ptz import i18n
 from ptz.game import core
 from ptz.i18n import tr
-from ptz.server import host, player, projector, rules, runtime, settings
+from ptz.server import final, host, player, projector, rules, runtime, settings
 from ptz.server.options import ARGS
 from ptz.server.security import (SecurityHeaders, client_ip, host_allowed, login_blocked, note_wrong_login,
                                  note_wrong_pin, pin_guessing_blocked)
@@ -84,7 +84,7 @@ def index(request: Request):
     page_frame()
     with ui.column().classes("w-full max-w-3xl mx-auto p-4 gap-4"):
         ui.label(tr("⚡ Zero45 – Energiewende-Spiel")).classes("text-2xl font-bold")
-        ui.label(tr("Baue ein Stromsystem für Deutschland bis 2045: zuverlässig, klimaneutral und bezahlbar.")).classes("text-base")
+        ui.label(tr("Baut ein Stromsystem für Deutschland bis 2045: zuverlässig, klimaneutral und bezahlbar.")).classes("text-base")
         ui.button(tr("Spielregeln & Überblick"), icon="menu_book", on_click=lambda: ui.navigate.to("/regeln")).props(
             "outline")
         with ui.card().classes("w-full ptz-card"):
@@ -158,7 +158,7 @@ def join(request: Request, pin: str = "", team: str = "", code: str = ""):
             stored = None
         if stored:
             t = rt.state["teams"][stored["tid"]]
-            ui.label(tr("Du bist bereits als Team „{0}“ angemeldet.", t['name']))
+            ui.label(tr("Ihr seid schon als Team „{0}“ angemeldet.", t['name']))
             ui.button(tr("Weiter zum Spiel"), on_click=lambda: ui.navigate.to(f"/play/{pin}")).props("color=primary")
             ui.button(tr("Als anderes Team beitreten"), on_click=lambda: (app.storage.user.pop(f"team_{pin}", None),
                                                                       ui.navigate.to(f"/join?pin={pin}"))).props("flat")
@@ -238,7 +238,7 @@ def solo(neu: str = ""):
     rt = runtime.get(pin) if pin and not neu else None
     if rt is None:
         with ui.column().classes("w-full max-w-4xl mx-auto p-4"):
-            name = ui.input(tr("Dein Teamname"), value=tr("Mein Team")).classes("w-64")
+            name = ui.input(tr("Euer Teamname"), value=tr("Unser Team")).classes("w-64")
 
             def create(cfg):
                 cfg = {**cfg, "timer_minutes": [0] * cfg["stages"]}
@@ -332,6 +332,31 @@ def beamer_page(request: Request):
             ui.button(tr("Zur Spielleitung"), on_click=lambda: ui.navigate.to("/host")).props("outline")
         return
     projector.build_projector(rt, ARGS["join_urls"])
+
+
+@ui.page("/auswertung/{pin}")
+def debrief_page(request: Request, pin: str):
+    """Printable final page of a finished game (print or save as PDF): for the game master, the game's teams and the
+    single player - the same that the projector shows at the end."""
+    rt = runtime.get(pin) if not pin_guessing_blocked(request) else None
+    if rt is None:
+        note_wrong_pin(request)
+    page_frame("Auswertung", printing=True, default=game_lang(pin) if rt else "")
+    ok = False
+    if rt is not None and rt.state["phase"] == "finished":
+        user = app.storage.user
+        stored = user.get(f"team_{pin}") or {}
+        team = rt.state["teams"].get(stored.get("tid"))
+        ok = ((host_allowed(request) and user.get("host_ok") == ARGS["host_token"] and user.get("host_pin") == pin)
+              or (team is not None and team["secret"] == stored.get("secret"))
+              or user.get("solo_pin") == pin)
+    if not ok:
+        with ui.column().classes("w-full max-w-md mx-auto p-4 gap-2"):
+            ui.label(tr("Die Auswertung gibt es am Ende des Spiels – auf den Geräten der Teams und bei der Spielleitung.")).classes(
+                "text-lg font-bold")
+            ui.button(tr("Zur Startseite"), on_click=lambda: ui.navigate.to("/")).props("outline")
+        return
+    final.print_page(rt.state)
 
 
 def delete_running_button(r, label: str):

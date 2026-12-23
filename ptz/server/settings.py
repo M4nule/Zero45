@@ -127,11 +127,11 @@ def settings_form(on_create, solo: bool = False):
                           on_change=lambda e: set_wp("hard", e.value)).classes("w-60")
                 ui.number(tr("Wahrsch. extremer Winter (2009)"), value=wp["extreme"], min=0, max=1, step=0.05,
                           on_change=lambda e: set_wp("extreme", e.value)).classes("w-60")
-                ui.number(tr("Nachfrageschock (Std.-Abw.)"), value=c["demand_shock_sd"], min=0, max=0.1, step=0.01,
+                ui.number(tr("Verbrauch: zufällige Abweichung (Std.-Abw.)"), value=c["demand_shock_sd"], min=0, max=0.1, step=0.01,
                           on_change=lambda e: c.update(demand_shock_sd=float(e.value or 0))).classes("w-56")
                 ui.switch(tr("Katastrophen"), value=c["disasters_enabled"],
                           on_change=lambda e: c.update(disasters_enabled=e.value))
-                ui.switch(tr("Gesellschaftliche Gegenreaktionen"), value=c["backlash_enabled"],
+                ui.switch(tr("Proteste"), value=c["backlash_enabled"],
                           on_change=lambda e: c.update(backlash_enabled=e.value))
             with ui.row().classes("gap-2 flex-wrap"):
                 for i in range(c["stages"]):

@@ -41,8 +41,9 @@ Page 1: preparation and explanation script (about 9 min) · Page 2: during the g
 <span class="where">👉 “Influence” tab</span>
 
 - **{{ influence_start }} tokens**, 1 per card, each card once; more tokens for {{ influence_price }} build tokens each
-- Left, policy: **works immediately** · right, technology: **only from the next stage**
+- Left, policy: **works immediately** (flexible demand too) · right, infrastructure: **only from the next stage** – blocked in the last stage
 - **Hydrogen only with a card**: demonstration programme = own electrolysis, grid = imports
+- <span class="tip">💡 **Electrolysis only runs on surplus** from the team's own new wind and solar plants – without plenty of wind and sun it stands idle</span>
 - **Flexible demand** and **European grid expansion** often secure supply more cheaply than new plants; **climate resilience** halves disasters
 
 <span class="tip">💡 Hydrogen for 2040 → take the card **in stage 2 at the latest**</span><br>
@@ -53,10 +54,10 @@ Page 1: preparation and explanation script (about 9 min) · Page 2: during the g
 ### 4 · Build <em>3½ min</em>
 <span class="where">👉 “Build” tab: cards on the left, traffic lights on the right</span>
 
-- **{{ stages[0].tokens }} tokens** at €{{ token_bn }} bn; the card shows GW per token, ⓘ details; **leftovers expire**; credit up to +{{ borrow }} (+{{ borrow_pct }} % costs)
+- **{{ stages[0].tokens }} tokens** at €{{ token_bn }} bn; the card shows GW per token, ⓘ details; **leftovers expire**; credit up to +{{ borrow }} (+{{ borrow_pct }} % costs, only for those used)
 - You pay off investments **in all later stages** – that is why the cost thresholds rise
 - Keep or retire old power plants – **retiring is final**
-- Protest: new technology blocked for one stage (last stage −{{ penalty }} points); old plant retired in the next stage
+- Protest: new technology blocked for one stage (last stage: {{ backlash_cut }} % of the plan is not built); old plant retired in the next stage
 - Traffic lights = firm capacity vs. peak load: **green from +10 %** with storage & flex, **from +30 %** with interconnectors. **At the start both are red** ({{ firm_start }} vs. {{ peak_start }} GW)
 - From the slides – four answers: **storage, firm capacity** (Build) · **grids, flexibility** (influence cards)
 
@@ -72,7 +73,7 @@ Page 1: preparation and explanation script (about 9 min) · Page 2: during the g
 <span class="where">👉 “Simulator” tab, run it once</span>
 
 - **{{ preset_sims }} test runs per stage**, normal weather, no chance
-- Points, **next point threshold**, 💡 tip – like the real evaluation
+- Points with **distance to the point limits**, 💡 tip – like the real evaluation
 - Buttons below the chart: **important weeks**; click a “Why?” line = matching week
 - **“Your tests”**: best one with ★, **“Restore”** brings its plan back (uses no test)
 
@@ -123,8 +124,8 @@ Page 1: preparation and explanation script (about 9 min) · Page 2: during the g
 {% for s in stages %}    - **Stage {{ s.no }}:** {{ s.note }}
 {% endfor %}
 - **“Facilitation” box** (only on the game master page): things to say, typical mistakes and **“Right now”** – who has not simulated yet, has many tokens left, has too little firm capacity.
-- **Results (2–3 min per stage):** read out the pop-up with the events (weather, demand, disaster, backlash), show the ranking, pick **one** tip. Optional “Play the week”: the disaster week in fast motion.
-- **At the end:** “End game & award ceremony” → podium and **debrief** (how the teams got there, key decisions, questions for the discussion).
+- **Results (2–3 min per stage):** read out the pop-up with the events (weather, demand, disaster, protests), show the ranking, pick **one** tip. Optional “Play the week”: the disaster week in fast motion.
+- **At the end:** “End game & award ceremony” → podium and **debrief** (how the teams got there, wind & sun, what tokens and money were spent on, key decisions, questions for the discussion) – on the projector **and on every team device** (tab “Final standings”). There: **print / save as PDF** and **all results as Excel**.
 
 ## Debrief (about 9 min)
 

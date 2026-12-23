@@ -15,7 +15,7 @@ from nicegui import app, ui
 
 from ptz.game import core
 from ptz.i18n import tr
-from ptz.server import rules
+from ptz.server import final, rules
 from ptz.server.player.build import BuildTab
 from ptz.server.player.influence import InfluenceTab
 from ptz.server.player.results import HistoryTab, ResultsTab, result_dialog
@@ -27,6 +27,7 @@ from ptz.server.widgets import amount, ask, kv, show_timer, team_link_dialog, te
 # tab name (German, also the key) -> icon
 TABS = {"Bauen": "construction", "Einfluss": "how_to_vote", "Simulator": "insights", "Ergebnisse": "emoji_events",
         "Verlauf": "timeline", "Regeln": "menu_book"}
+FINAL_TAB = "Endstand"   # shown first once the game is over (podium and debrief, like the projector)
 
 
 def build_player(rt: Runtime, tid: str, solo: bool = False):
@@ -40,7 +41,7 @@ class TeamPage:
         self.st = rt.state
         self.cfg = self.st["cfg"]
         # what this device shows (not saved, not shared with the team's other devices)
-        self.tab = "Bauen"
+        self.tab = FINAL_TAB if self.st["phase"] == "finished" else "Bauen"
         self.drawn = None                  # (view_key(), plan revision) the page shows right now
         self.results_seen = len(self.team()["history"])   # result pop-up for stages calculated after this
         self.overview_open, self.overview_stage = self.st["stage"] == 0, None
@@ -208,7 +209,7 @@ class TeamPage:
         """Stage timeline with the team's points (open in stage 1, later collapsed)."""
         if self.overview_stage != self.st["stage"]:
             self.overview_stage, self.overview_open = self.st["stage"], self.st["stage"] == 0
-        with ui.expansion(tr("Übersicht: Stufen & deine Punkte"), icon="timeline", value=self.overview_open,
+        with ui.expansion(tr("Übersicht: Stufen & eure Punkte"), icon="timeline", value=self.overview_open,
                           on_value_change=lambda e: setattr(self, "overview_open", e.value)).classes("w-full ptz-card"):
             rules.stage_timeline(self.cfg, self.st["stage"], self.team())
 
@@ -218,7 +219,7 @@ class TeamPage:
         if self.solo:
             self.solo_controls()
         if st["phase"] == "lobby":
-            ui.label(tr("Du bist im Spiel. Die Spielleitung startet gleich Stufe 1. Schau dir solange die Regeln an:")).classes(
+            ui.label(tr("Ihr seid im Spiel. Die Spielleitung startet gleich Stufe 1. Schaut euch solange die Regeln an:")).classes(
                 "text-lg mt-2")
             rules.build_rules(self.cfg, st["stage"], self.team())
             return
@@ -228,11 +229,13 @@ class TeamPage:
                 ui.spinner(size="lg")
                 ui.label(tr("Das Jahr wird simuliert … ({0}/{1} Teams)", done, tot)).classes("text-lg")
             return
-        self.overview()
-        if self.tab not in TABS:
+        tab_list = ({FINAL_TAB: "military_tech", **TABS} if st["phase"] == "finished" else TABS)
+        if st["phase"] != "finished":
+            self.overview()
+        if self.tab not in tab_list:
             self.tab = "Bauen"
         with ui.tabs().classes("w-full").props("dense inline-label outside-arrows mobile-arrows") as tabs:
-            for name, icon in TABS.items():
+            for name, icon in tab_list.items():
                 ui.tab(name, label=tr(name), icon=icon)
 
         def switch(e):
@@ -242,12 +245,21 @@ class TeamPage:
         tabs.on_value_change(switch)
         draw = {"Bauen": self.build_tab.show, "Einfluss": self.influence_tab.show, "Simulator": self.simulator_tab.show,
                 "Ergebnisse": self.results_tab.show, "Verlauf": self.history_tab.show,
-                "Regeln": lambda: rules.build_rules(self.cfg, st["stage"], self.team())}
+                "Regeln": lambda: rules.build_rules(self.cfg, st["stage"], self.team()),
+                FINAL_TAB: self.final_tab}
         with ui.tab_panels(tabs, value=self.tab, animated=False).classes("w-full bg-transparent"):
-            for name in TABS:
+            for name in tab_list:
                 with ui.tab_panel(name).classes("px-0"):
                     if name == self.tab:  # render only the visible tab (fast on phones, no hidden plots)
                         draw[name]()
+
+    def final_tab(self):
+        """End of the game: the projector's final view with downloads."""
+        with ui.card().classes("w-full ptz-card bg-amber-50"):
+            ui.label(tr("🏆 Spiel beendet – {0} Punkte für {1}", core.total_points(self.team()), self.team()["name"])).classes("ptz-h2").style("margin-top:0")
+            ui.label(tr("Die Auswertung aller Teams – zum Nachlesen, Drucken oder Speichern.")).classes("ptz-sub")
+            final.downloads_row(self.st)
+        final.final_view(self.st)
 
     def solo_controls(self):
         """Single player: the buttons the game master has in a group game."""
@@ -273,7 +285,7 @@ class TeamPage:
                         return self.refresh_all()
                     core.next_stage(st)
                     rt.touch()
-                    self.tab = "Bauen" if st["phase"] == "build" else "Verlauf"
+                    self.tab = "Bauen" if st["phase"] == "build" else FINAL_TAB
                     self.refresh_all()
                 ui.button(tr("Weiter zur nächsten Stufe") if st["stage"] < self.cfg["stages"] - 1 else tr("Spiel beenden"),
                           icon="arrow_forward", on_click=nxt).props("color=primary size=lg unelevated")
@@ -337,7 +349,7 @@ class TeamPage:
             if 0 < rest <= 120 and self.warned != key:
                 self.warned = key
                 if not self.team().get("ready"):
-                    ui.notify(tr("Noch 2 Minuten – jetzt testen und „Fertig melden“!"), type="warning",
+                    ui.notify(tr("Noch 2 Minuten: Testet jetzt und drückt dann „Fertig melden“!"), type="warning",
                               position="top", timeout=10000, progress=True)
         view, rev = self.view_key(), self.plan_rev()
         old_view, old_rev = self.drawn or (None, None)
@@ -349,7 +361,9 @@ class TeamPage:
                 self.refresh_after_team_change()
             return
         if old_view is None or view[:2] != old_view[:2]:     # new phase or stage: open the fitting tab
-            if st["phase"] in ("results", "finished"):
+            if st["phase"] == "finished":
+                self.tab = FINAL_TAB                          # the game master started the award ceremony
+            elif st["phase"] == "results":
                 self.tab = "Ergebnisse"
             elif st["phase"] == "build":
                 self.tab = "Bauen"

@@ -21,7 +21,7 @@ class SimulatorTab(Tab):
         t = self.team()
         limit = self.cfg["simulations_per_stage"] + t.get("sims_extra", 0)
         left = max(0, limit - t["sims_used"])
-        ui.label(tr("Der Simulator testet dein aktuelles Portfolio mit einem normalen Wetterjahr – ohne Nachfrageschock und ohne Katastrophe. Die echte Stufe kann schwieriger werden.")).classes("text-base")
+        ui.label(tr("Der Simulator testet euren aktuellen Plan in einem normalen Wetterjahr, ohne Überraschung beim Verbrauch und ohne Katastrophe. Das echte Jahr kann schwieriger werden.")).classes("text-base")
 
         async def do_sim():
             btn.props("loading")
@@ -42,7 +42,9 @@ class SimulatorTab(Tab):
             if res.get("prev"):
                 sim_compare(res)
             chart = {}   # the chart below is drawn later: "Warum?" lines jump through this
-            results_block(res["summary"], {**res["eval"], "cap": res.get("cap")}, self.st["stage"], self.cfg,
+            results_block(res["summary"], {**res["eval"], "cap": res.get("cap"), "ctx": core.tip_context(self.st, self.tid, build=res.get("build")),
+                                           "old_pv": core.old_pv_share(self.st, self.tid, res["stage"], res.get("cap"))},
+                          self.st["stage"], self.cfg,
                           res["dispatch"], sim=True, on_jump=lambda s: chart["jump"](s))
             chart["jump"] = dispatch_panel(res["dispatch"], None, tr("Simulierte Stromversorgung"))
 
@@ -76,7 +78,7 @@ class SimulatorTab(Tab):
         sig = core.plan_signature(self.st, self.tid)   # several tests can have the same plan
         can = core.editable(self.st, self.tid) and not t.get("ready")
         ui.label(tr("Eure Testläufe in dieser Stufe")).classes("ptz-h2")
-        heads = [tr("Test"), tr("Punkte"), tr("Lücke"), tr("CO₂"), tr("CO₂-frei"), tr("Kosten"), ""]
+        heads = [tr("Test"), tr("Punkte"), tr("Lücke"), tr("CO₂-frei"), tr("CO₂"), tr("Kosten"), ""]
         with ui.element("div").classes("w-full").style("overflow-x:auto"):
             with ui.element("table").classes("ptz-table"):
                 with ui.element("thead"), ui.element("tr"):
@@ -90,8 +92,8 @@ class SimulatorTab(Tab):
                             with ui.element("td").style("text-align:left;white-space:nowrap"):
                                 ui.label(("★ " if star else "") + tr("{0} · {1} Uhr", e["no"], time.strftime(
                                     "%H:%M", time.localtime(e["time"])))).classes("font-bold" if star else "")
-                            for txt in (str(e["points"]), f"{de(e['lole'], 0)} h", f"{de(e['co2'], 1)} Mt",
-                                        f"{de(e['share'], 1)} %", f"{de(e['eur'], 0)} €/MWh"):
+                            for txt in (str(e["points"]), f"{de(e['lole'], 0)} h", f"{de(e['share'], 1)} %",
+                                        f"{de(e['co2'], 1)} Mt", f"{de(e['eur'], 0)} €/MWh"):
                                 with ui.element("td"):
                                     ui.label(txt)
                             with ui.element("td").style("text-align:left"):
@@ -137,7 +139,7 @@ def sim_compare(res: dict):
         return f'{de(old, d)} → <b style="color:{col}">{de(new, d)}</b> {unit}'
     parts = [tr("Punkte {0}", arrow(old_pts, now_pts, '', 0, lower_better=False)),
              tr("Lücke {0}", arrow(p['lole'], sm['lole_hours'], 'h')),
-             tr("CO₂ {0}", arrow(p['co2'], sm['co2_mt'], 'Mt', 1)),
              tr("CO₂-frei {0}", arrow(p['share'], sm['clean_share'], '%', 1, lower_better=False)),
+             tr("CO₂ {0}", arrow(p['co2'], sm['co2_mt'], 'Mt', 1)),
              tr("Kosten {0}", arrow(p['eur'], ev['cost']['eur_per_mwh'], '€/MWh'))]
     ui.html(tr("<div class=\"ptz-card w-full\" style=\"padding:10px 14px;background:#eff6ff\"><b>Im Vergleich zum Test von {0} Uhr:</b> {1}</div>", time.strftime("%H:%M", time.localtime(p["time"])), SEP.join(parts))).classes("w-full")

@@ -93,8 +93,8 @@ def context(lang: str) -> dict:
             techs[t] = {"name": core.LABELS[t], "invest": n(core.invest_eur_kw(t, y0), 2 if t == "h2_storage" else 0),
                         "per_token": n(per / 1e6, 1) if t == "h2_storage" else n(per / 1e3, 1),
                         "cf": n(cf[t]) if t in cf else "", "risk": RISK_DE[cfg["backlash_risk"][t]]}
-        cards = [(tr(group), [(core.INFLUENCE[k][0], core.INFLUENCE[k][1]) for k in keys])
-                 for group, keys in core.INFLUENCE_GROUPS]
+        cards = [(tr(group) + " · " + tr(when), [(core.INFLUENCE[k][0], core.INFLUENCE[k][1]) for k in keys])
+                 for group, when, keys in core.INFLUENCE_GROUPS]
         return {
             "lang": lang, "date": (dt.date.today().strftime("%d.%m.%Y") if lang == "de"
                                    else dt.date.today().strftime("%d %B %Y")),
@@ -104,7 +104,7 @@ def context(lang: str) -> dict:
             "borrow": cfg["max_borrow_tokens"], "borrow_pct": n(100 * cfg["borrow_premium"]),
             "influence_start": cfg["influence_tokens_start"], "influence_price": cfg["influence_token_price"],
             "sims": cfg["simulations_per_stage"], "timers": " / ".join(str(x) for x in cfg["timer_minutes"]),
-            "max_teams": cfg["max_teams"], "penalty": cfg["final_backlash_penalty"],
+            "max_teams": cfg["max_teams"], "backlash_cut": n(100 * cfg.get("final_backlash_cut", 0.5)),
             "disaster": " / ".join(n(100 * p) for p in cfg["disaster_probability"]),
             "disaster_first": n(100 * cfg["disaster_probability"][0]),
             "disaster_last": n(100 * cfg["disaster_probability"][-1]),

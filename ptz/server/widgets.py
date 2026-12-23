@@ -6,6 +6,8 @@ Everything here draws NiceGUI elements at the current place in the page. Plain n
 in theme.py; whole sections of a page are in the page modules."""
 from __future__ import annotations
 
+import html
+import re
 import time
 
 from nicegui import ui
@@ -19,6 +21,16 @@ from ptz.server.theme import CAT, EVENT_ICONS, RISK_COLOR, RISK_DE, WEATHER_ICON
 def amount(tech: str, mw: float, d: int = 1) -> str:
     """Capacity with unit: GW, or TWh hydrogen for the storage (stored in MWh)."""
     return f"{de(mw / 1e6, d)} TWh H₂" if tech == "h2_storage" else gw(mw, d)
+
+
+def rich(text: str, icon: str = "") -> ui.row:
+    """Line of text with **bold** parts (everything else is escaped), with an optional icon in front."""
+    body = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(text, quote=False))
+    with ui.row().classes("w-full items-start no-wrap gap-2") as row:
+        if icon:
+            ui.icon(icon, size="sm").classes("shrink-0")
+        ui.html(body).classes("flex-1 min-w-0")
+    return row
 
 
 def kv(rows: list[tuple[str, str]]):
@@ -36,19 +48,39 @@ def section_title(no: int, title: str, intro: str = ""):
         ui.label(intro).classes("ptz-sub")
 
 
-def info_button(html: str):
-    """Small (i) button; a click opens the details (works with mouse and touch). html: own text only."""
+def info_button(text: str):
+    """Small (i) button; a click opens the details (works with mouse and touch). text: HTML, own text only."""
     with ui.button(icon="info_outline").props("flat round dense size=sm color=grey-7").classes("shrink-0"):
         with ui.menu().props("anchor='bottom left' self='top left'"):
-            ui.html(f'<div class="text-sm" style="max-width:340px;padding:10px 12px;line-height:1.4">{html}</div>')
+            ui.html(f'<div class="text-sm" style="max-width:340px;padding:10px 12px;line-height:1.4">{text}</div>')
 
 
 def risk_badge(risk: str):
     ui.badge(tr("Risiko {0}", RISK_DE[risk]), color=RISK_COLOR[risk]).props("outline").classes("text-xs")
 
 
+def limits(value: float, thresholds: list, unit: str, higher_better: bool = False, d: int = 1) -> str:
+    """Small table for a score box: the limit for 5 points, for the next point and for the points reached now, each
+    with the distance (how much is missing or to spare). thresholds: values for 5, 4, 3, 2, 1 points."""
+    ok = (lambda th: value >= th) if higher_better else (lambda th: value <= th)
+    pts = next((5 - i for i, th in enumerate(thresholds[:5]) if ok(th)), 0)
+    rows = []
+    for p in sorted({5, min(5, pts + 1), max(1, pts)}, reverse=True):
+        th = thresholds[5 - p]
+        diff = abs(value - th)
+        gap = f"< {de(10 ** -d, d)}" if 0 < diff < 0.5 * 10 ** -d else de(diff, d)
+        if ok(th):
+            txt, col = tr("{0} Spielraum", gap), "#15803d"
+        else:
+            txt, col = (tr("{0} fehlen", gap) if higher_better else tr("{0} zu viel", gap)), "#b91c1c"
+        num_ = de(th, 0 if float(th).is_integer() else 1)
+        rows.append(f'<span class="k">{tr("{0} P.", p)}</span><span>{"≥" if higher_better else "≤"} {num_} {unit}</span>'
+                    f'<span class="v" style="color:{col}">{txt}</span>')
+    return f'<div class="ptz-limits">{"".join(rows)}</div>'
+
+
 def points_box(key: str, pts: int, value: str, target: str):
-    """Big box of one score category: points, the value behind them, what the next level needs."""
+    """Big box of one score category: points, the value behind them, the limits (HTML: own text only)."""
     label, icon, color = CAT[key]
     with ui.card().classes("ptz-card flex-1 min-w-[200px]").style(f"border-top: 5px solid {color}"):
         with ui.row().classes("w-full items-center justify-between no-wrap"):
@@ -57,7 +89,7 @@ def points_box(key: str, pts: int, value: str, target: str):
                 ui.label(label).classes("ptz-h3")
             ui.html(f'<span class="ptz-pts" style="background:{points_color(pts)}">{pts} / 5</span>')
         ui.label(value).classes("ptz-big ptz-num")
-        ui.label(target).classes("ptz-muted")
+        ui.html(target).classes("ptz-muted w-full")
 
 
 def points_chips(points: dict):

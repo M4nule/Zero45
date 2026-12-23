@@ -51,13 +51,13 @@ def pct(x: float, d: int = 0) -> str:
 # colour, Material icon, one-line description (shown on cards and in the rules)
 TECH = {
     "onwind": ("#3b82c4", "air", "Günstiger Strom bei Wind; liefert im Winter mehr als im Sommer."),
-    "offwind": ("#1e4f8a", "sailing", "Weht stetiger und stärker als an Land, aber teurer."),
+    "offwind": ("#1e4f8a", "sailing", "Auf See weht der Wind stärker und stetiger: deutlich mehr Strom je GW als an Land, aber teurer."),
     "solar_utility": ("#e9b10e", "solar_power", "Billigster Strom, aber nur tagsüber und vor allem im Sommer."),
     "solar_rooftop": ("#f08c1a", "roofing", "Wie Freiflächen-PV, ~10 % weniger Ertrag, teurer – dafür kaum Widerstand."),
-    "battery": ("#c2549d", "battery_charging_full", "Verschiebt Strom z. B. vom Mittag in den Abend; voll geladen reicht er 4 h bei voller Leistung."),
+    "battery": ("#c2549d", "battery_charging_full", "Verschiebt Strom z. B. vom Mittag in den Abend. Voll geladen reicht sie 4 h bei voller Leistung."),
     "biomass_flex": ("#6aae5a", "tune", "Mehr Leistung an Biogasanlagen: gleiche Energiemenge, aber gezielt bei Knappheit."),
     "gas_new": ("#e07b67", "local_fire_department", "Günstige Gasturbinen als Reserve: jederzeit startbereit, stoßen CO₂ aus – auf H₂ umrüstbar."),
-    "h2_package": ("#8e5bd6", "science", "Elektrolyse: macht aus Ökostrom Wasserstoff – aus euren neuen Wind- und Solaranlagen oder aus Überschuss – für Speicher und umgerüstete Gasturbinen."),
+    "h2_package": ("#8e5bd6", "science", "Elektrolyse macht aus Ökostrom Wasserstoff: aus dem Strom eurer neuen Wind- und Solaranlagen oder aus Überschuss."),
     "h2_storage": ("#6d28d9", "propane_tank", "Salzkaverne: bewahrt Wasserstoff über Wochen und Monate auf – günstig pro TWh."),
     "coal": ("#6b5b45", "factory", "Hohe CO₂-Emissionen, träge (mind. 15 % Leistung). Gesetzlicher Ausstieg."),
     "gas": ("#d64545", "local_fire_department", "Bestehende Gaskraftwerke: steuerbar, stoßen CO₂ aus."),
@@ -67,9 +67,9 @@ TECH = {
     "battery_old": ("#c2549d", "battery_std", "Bestehende Großbatterien: voll geladen reichen sie ca. 1 h bei voller Leistung."),
     "other_fossil": ("#8c8c8c", "factory", "Öl, Grubengas u. a.: teuer, nur bei Knappheit; ab 2040 stillgelegt."),
     "reserve": ("#4d4d4d", "shield", "Reservekraftwerke außerhalb des Markts: nur in Notlagen."),
-    "gas_new_h2": ("#b07aa1", "swap_horiz", "Neue Gasturbinen, die Wasserstoff aus dem eigenen Speicher verbrennen."),
+    "gas_new_h2": ("#b07aa1", "swap_horiz", "Neue Gasturbinen, umgerüstet: Sie verbrennen nur noch Wasserstoff."),
     "waste": ("#7a6f5a", "delete", "Abfallverbrennung: läuft immer, zur Hälfte erneuerbar."),
-    "trade": ("#0f766e", "public", "Kuppelleitungen zu den Nachbarländern: Import und Export."),
+    "trade": ("#0f766e", "public", "Leitungen in die Nachbarländer: Import und Export."),
     "flex": ("#0891b2", "electric_car", "E-Autos und Wärmepumpen verschieben Verbrauch, Industrie verzichtet bei "
                                         "Knappheit."),
 }
@@ -95,7 +95,8 @@ GROUPS_POS = {
     "Erdgas": ("#d64545", ["gas", "gas_new"]),
     "Sonstige & Reserve": ("#8c8c8c", ["other_fossil", "reserve"]),
     "Wasserstoff": ("#8e5bd6", ["h2_turbine", "gas_new_h2"]),
-    "Wind": ("#3b82c4", ["onwind", "offwind"]),
+    "Offshore-Wind": ("#1e4f8a", ["offwind"]),
+    "Onshore-Wind": ("#3b82c4", ["onwind"]),
     "Sonne": ("#e9b10e", ["solar_utility", "solar_rooftop"]),
     "Speicher (Entladen)": ("#c2549d", ["battery_discharge", "phs_discharge"]),
     "Flexible Verbraucher": ("#0891b2", ["flex_shed", "flex_shift_discharge"]),
@@ -139,6 +140,8 @@ body { background: var(--ptz-bg); color: var(--ptz-ink); font-size: 16px; }
 .ptz-kv { display:grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 2px; font-size: .95rem; }
 .ptz-kv .k { color: var(--ptz-muted); }
 .ptz-kv .v { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.ptz-limits { display:grid; grid-template-columns: auto auto 1fr; column-gap: 12px; row-gap: 1px; margin-top: 4px; }
+.ptz-limits .v { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ptz-num { font-variant-numeric: tabular-nums; }
 .ptz-pts { font-size: 1.15rem; font-weight: 800; padding: 2px 12px; border-radius: 10px; color: #fff; display:inline-block; }
 .ptz-chip { font-size: .8rem; font-weight: 700; padding: 1px 7px; border-radius: 7px; color: #fff; display:inline-block; min-width: 1.6rem; text-align:center; }
@@ -161,6 +164,10 @@ body { background: var(--ptz-bg); color: var(--ptz-ink); font-size: 16px; }
 .ptz-table tr { border-bottom: 1px solid var(--ptz-line); }
 .ptz-table { border-collapse: collapse; width: 100%; font-size: .95rem; }
 .ptz-insight { border-left: 4px solid #2563eb; background: #eff6ff; padding: 6px 10px; border-radius: 6px; }
+.ptz-tip { border-left: 5px solid #ca8a04; background: #fefce8; padding: 10px 12px; border-radius: 8px; margin-top: 6px; font-size: 1.05rem; }
+.ptz-tip .q-icon { color: #ca8a04; }
+.ptz-next { border-left: 5px solid #9ca3af; background: #f3f4f6; padding: 8px 12px; border-radius: 8px; }
+.ptz-next .q-icon { color: #4b5563; }
 .q-tab__label { font-size: .9rem; font-weight: 700; }
 .ptz-ctl .q-btn { min-width: 44px; min-height: 44px; }
 @media (max-width: 600px) { .ptz-big { font-size: 1.35rem; } .ptz-hide-sm { display:none; } }

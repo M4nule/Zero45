@@ -9,7 +9,7 @@ from __future__ import annotations
 from nicegui import ui
 
 from ptz.engine.model import peak_demand_mw
-from ptz.game import core
+from ptz.game import core, runner
 from ptz.i18n import tr
 from ptz.server import rules
 from ptz.server.theme import PHASE_DE, de
@@ -18,19 +18,20 @@ from ptz.server.theme import PHASE_DE, de
 SAY = [
     ["Kurz erklären (ca. 8 Min.), am besten in einem Demo-Team: Ziele und Punkte → Tab „Bauen“ (Kacheln, Ampeln "
      "rechts) → Einfluss-Karten → Simulator → „Fertig melden“.",
-     "Wasserstoff- und Technik-Karten wirken erst ab der nächsten Stufe: Wer 2040 Wasserstoff will, braucht die Karte "
-     "spätestens in Stufe 2.",
+     "Einfluss-Karten: Politik wirkt sofort, Infrastruktur (Wasserstoff, Netzausbau) erst ab der nächsten Stufe. Wer "
+     "2040 Wasserstoff will, braucht die Karte spätestens in Stufe 2.",
+     "Wind und Sonne sind der größte Hebel für Klima und Kosten. Elektrolyse läuft nur mit Überschuss aus Wind und "
+     "Sonne – ohne ihn steht sie still.",
      "Aufgaben im Team verteilen: eine Person baut, eine testet, eine hat Karten und Zeit im Blick."],
     ["Was in Stufe 1 gebaut wurde, bleibt. Wer wenig gebaut hat, braucht jetzt viel gesicherte Leistung.",
      "Letzte Gelegenheit für Wasserstoff ab 2040: die Karte jetzt einsetzen.",
-     "Flexible Verbraucher und Netzausbau Europa wirken ebenfalls erst ab der nächsten Stufe."],
+     "Netzausbau Europa wirkt ebenfalls erst ab der nächsten Stufe; Flexible Verbraucher (Politik) sofort."],
     ["Eine Wasserstoff-Karte jetzt wirkt 2045. Gasturbinen umrüsten, sobald Elektrolyse und Speicher (oder das "
      "Wasserstoff-Netz) da sind.",
      "Viele alte Windräder gehen vom Netz – Ersatz einplanen."],
-    ["Letzte Stufe: Jede Gegenreaktion gegen eine neue Technologie kostet 2 Punkte – nicht bedenkenlos riskante "
-     "Technik bauen.",
-     "Technik-Karten (Wasserstoff, Netz, Flexible Verbraucher) wirken erst ab der nächsten Stufe – jetzt also nicht "
-     "mehr. Politik-Karten wirken sofort."],
+    ["Letzte Stufe: Ein Protest stoppt die Hälfte von dem, was von einer Technologie geplant ist. Das Risiko steht auf jeder Karte im Tab „Bauen“.",
+     "Infrastruktur-Karten und „Beschleunigte Innovation“ sind jetzt gesperrt (keine Wirkung mehr). Politik-Karten "
+     "wirken sofort."],
 ]
 WATCH = [
     ["Nur billige Sonne gebaut, Ampeln rot: Der Simulator zeigt dann Lücken am Winterabend.",
@@ -40,7 +41,9 @@ WATCH = [
      "Importe als Polster eingeplant: Bei europaweiter Flaute fehlen sie, und CO₂-frei zählen sie nicht."],
     ["Wasserstoff unvollständig: Elektrolyse ohne Speicher oder ohne umgerüstete Turbinen nützt wenig (das Spiel "
      "warnt).",
-     "Alte Gaskraftwerke laufen weiter und stoßen CO₂ aus, während die CO₂-Grenze weiter sinkt."],
+     "Elektrolyse ohne Überschuss: Sie nutzt nur Strom aus neuen Wind- und Solaranlagen des Teams oder Abregelung – "
+     "sonst steht sie still (Volllaststunden im Ergebnis).",
+     "Alte Gaskraftwerke laufen vor den H₂-Turbinen, weil sie billiger sind. Wer sie behält, nutzt seinen Wasserstoff kaum und verfehlt die CO₂-Grenze."],
     ["Exporte helfen nicht gegen zu viel CO₂: Gezählt werden Tonnen in Deutschland.",
      "Klimaneutral ohne Reserve: Wer alle alten Gaskraftwerke stilllegt, riskiert Lücken im extremen Winter."],
 ]
@@ -127,6 +130,15 @@ def live_hints(st: dict) -> list[str]:
         out.append(tr("Höchster CO₂-Ausstoß: {0} ({1} Mt)", co2[0], de(co2[1]["summary"]["co2_mt"])))
         cheap = min(rows, key=lambda r: r[1]["cost"]["eur_per_mwh"])
         out.append(tr("Am günstigsten: {0} ({1} €/MWh)", cheap[0], de(cheap[1]["cost"]["eur_per_mwh"], 0)))
+        idle = []
+        for n, h in rows:
+            hours = runner.electrolysis_hours(h["summary"], h.get("cap"))
+            if hours is not None and hours < 1500:
+                idle.append(f"{n} ({de(hours, 0)} h)")
+        if idle:
+            out.append(tr("Elektrolyse kaum gelaufen (zu wenig Überschuss): {0}", ", ".join(idle)))
+        ws = sorted(((n, core.wind_solar_share(h["summary"])) for n, h in rows), key=lambda r: -r[1])
+        out.append(tr("Wind & Sonne in % des Verbrauchs: {0}", ", ".join(f"{n} {de(v, 0)}" for n, v in ws)))
     return out
 
 

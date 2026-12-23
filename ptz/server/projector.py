@@ -40,7 +40,7 @@ def events_dialog(container, st: dict, s: int, on_replay=None):
         for t in st["teams"].values():
             for h in t["history"]:
                 if h["stage"] == s and h["backlash"]:
-                    icon_line("campaign", tr("Gegenreaktion bei {0}: ", t["name"])
+                    icon_line("campaign", tr("Protest bei {0}: ", t["name"])
                               + ", ".join(core.LABELS[b] for b in h["backlash"]), "font-bold text-red-700", True)
         with ui.row().classes("w-full justify-end mt-2 gap-2"):
             if on_replay:

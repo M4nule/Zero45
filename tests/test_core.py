@@ -115,7 +115,7 @@ def test_h2_firm_two_weeks():
 
 def test_insights_and_firm_capacity(game):
     import numpy as np, pandas as pd
-    from ptz.game import runner
+    from ptz.game import tips
     g, tid = game
     cap = core.portfolio(g, tid)
     assert core.firm_capacity(cap) > 50e3
@@ -124,8 +124,9 @@ def test_insights_and_firm_capacity(game):
     disp["demand"] = 60.0
     disp.loc[100, "lost_load"] = 5.0
     s = dict(FAKE_SUMMARY, generation_twh={"gas": 100, "coal": 50, "onwind": 200})
-    lines = runner.insights(s, disp, {"capex_bn": 1, "fom_bn": 2, "opex_bn": 30, "blackout_bn": 0, "total_bn": 33})
-    assert lines and "Versorgungslücke" in lines[0] and "5. Januar" in lines[0]
+    lines = tips.why_lines(s, disp)
+    assert "Größte Lücke" in lines[0][0] and "5. Januar" in lines[0][0] and 0 <= lines[0][1] <= 100
+    assert "Kohlekraftwerke (50 TWh)" in lines[1][0] and len(lines) <= 3
 
 
 def test_points():
@@ -228,10 +229,25 @@ def test_join_rules(game):
 
 
 def test_server_helpers():
-    from ptz.server.host import csv_cell
     from ptz.server.settings import safe_preset_name
     assert "/" not in safe_preset_name("../../evil") and "." not in safe_preset_name("../../evil")
-    assert csv_cell("=HYPERLINK(1)").startswith("'") and csv_cell(3) == 3
+
+
+def test_excel_names_stay_text(game):
+    """Team names cannot become formulas in the Excel export, and no apostrophe shows; no deduction column in new
+    games."""
+    import io
+    from openpyxl import load_workbook
+    from ptz.server import export
+    g, _ = game
+    core.add_team(g, "=HYPERLINK(1)")
+    core.add_team(g, "-5 Grad")
+    ws = load_workbook(io.BytesIO(export.results_xlsx(g))).worksheets[0]
+    cells = {c.value: c for row in ws.iter_rows(min_row=2) for c in row if isinstance(c.value, str)}
+    for name in ("=HYPERLINK(1)", "-5 Grad"):
+        assert cells[name].data_type == "s" and cells[name].quotePrefix
+    assert "Test" in cells and not cells["Test"].quotePrefix
+    assert "Abzug" not in [c.value for c in ws[1]]
 
 
 def test_host_only_on_this_computer():
@@ -264,14 +280,19 @@ def test_ageing_trade_and_h2_split(game):
     cap45 = core.portfolio(g, tid)
     assert cap45["onwind_old"] < 0.35 * t["start_cap"]["onwind_old"] and cap45["other_fossil"] == 0
     assert cap45["solar_utility"] < t["start_cap"]["solar_utility"]
-    # Netzausbau Europa: +10 GW and flexible consumers: both from the following stage
+    # Netzausbau Europa (infrastructure): +10 GW from the following stage; flexible consumers (policy): at once
+    t["influence_used"]["grid_eu"] = 3
+    assert core.portfolio(g, tid)["trade"] == 35000
     t["influence_used"]["grid_eu"] = 2
-    t["influence_used"]["flex"] = 3
     cap45 = core.portfolio(g, tid)
     assert cap45["trade"] == 35000 + 10000 and cap45["flex_shift"] == 0
-    t["influence_used"]["flex"] = 2
+    t["draft"]["influence_new"] = ["flex"]                 # chosen in this stage: already active
     cap45 = core.portfolio(g, tid)
     assert cap45["flex_shift"] == 20000 and cap45["flex_shed"] == 10000
+    assert core.stage_start_cap(g, tid)["flex_shift"] == 0   # not yet at the start of the stage
+    t["draft"]["influence_new"] = []
+    t["influence_used"]["flex"] = 2
+    assert core.portfolio(g, tid)["flex_shift"] == 20000
     # stored team capacities stay un-aged
     core.apply_stage_result(g, tid, FAKE_SUMMARY)
     assert t["cap"]["onwind_old"] == t["start_cap"]["onwind_old"]
@@ -296,7 +317,7 @@ def test_h2_reach_and_warnings():
     assert core.h2_warnings({}) == []
     assert any("Speicher" in w for w in core.h2_warnings({"gas_new_h2": 5000}))
     assert any("Elektrolyse" in w for w in core.h2_warnings({"gas_new_h2": 5000, "h2_storage": 1e6}))
-    assert any("verstromt" in w for w in core.h2_warnings({"h2_package": 5000, "h2_storage": 1e6}))
+    assert any("umgerüstete Gasturbinen" in w for w in core.h2_warnings({"h2_package": 5000, "h2_storage": 1e6}))
     assert core.h2_warnings({"h2_package": 5000, "h2_storage": 1e6, "gas_new_h2": 5000}) == []
     r = core.h2_reach({"h2_storage": 2e6, "gas_new_h2": 10000})
     assert r["store_twh"] == pytest.approx(2.0) and r["twh_el"] == pytest.approx(0.82, abs=0.01)
@@ -393,9 +414,11 @@ def test_blackout_not_in_cost_score(game):
     ev = {"points": {"reliability": 0, "clean": 3, "cost": 3}, "clean_detail": {"share": 3, "co2": 3},
           "cost": c1}
     cap.update(gas_new_h2=20000.0, h2_storage=0.0, h2_import=0.0)
-    tip = core.stage_tip(g["cfg"], 0, gap, ev, cap)[0]
-    assert "H₂-Turbinen" in tip and "normales Jahr" in tip
-    assert "normales Jahr" not in core.stage_tip(g["cfg"], 0, gap, ev, cap, sim=True)[0]
+    from ptz.game import tips
+    tip = tips.main_tip(gap, ev, cap, {"weather": "hard"})
+    assert "H₂-Turbinen" in tip and "schwieriger als im Simulator" in tip
+    assert "schwieriger" not in tips.main_tip(gap, ev, cap, {"weather": None})
+
 
 def test_extra_simulations_only_for_one_stage():
     g = core.new_game()
@@ -680,7 +703,7 @@ def test_hydrogen_shortage_insight():
     """"Warum?" names missing hydrogen when the converted turbines idle during supply gaps - not when they run flat out."""
     import numpy as np
     import pandas as pd
-    from ptz.game import runner
+    from ptz.game import runner, tips
     n = 400
     cols = ["onwind", "offwind", "solar_utility", "solar_rooftop", "demand", "lost_load", "gas_new_h2", "electrolyser",
             "h2_soc", "curtailment"]
@@ -691,12 +714,12 @@ def test_hydrogen_shortage_insight():
     disp.loc[0:99, "electrolyser"] = -20.0
     disp["h2_soc"] = 500.0
     summary = {"year": 2040, "lole_hours": 21, "generation_twh": {}, "served_twh": 900, "h2_import_twh": 0.0}
-    lines = runner.insights(summary, disp)
-    assert any("Es fehlte Wasserstoff" in x for x in lines)
+    lines = tips.why_lines(summary, disp, {"gas_new_h2": 40000.0})
+    assert any("Es fehlte Wasserstoff" in x for x, _ in lines)
     assert runner.h2_balance(summary, disp)["made"] > 0
 
     disp.loc[200:220, "gas_new_h2"] = 40.0          # turbines at full power during the gap: not a fuel problem
-    assert not any("Es fehlte Wasserstoff" in x for x in runner.insights(summary, disp))
+    assert not any("Es fehlte Wasserstoff" in x for x, _ in tips.why_lines(summary, disp, {"gas_new_h2": 40000.0}))
     no_h2 = disp.drop(columns=["gas_new_h2", "h2_soc"])
     assert runner.h2_balance(summary, no_h2) is None
 
@@ -716,3 +739,133 @@ def test_electrolysis_can_use_own_new_plants():
     plain = model.simulate(cap, 2030, 2008)["summary"]["electrolyser_twh"]
     ppa = model.simulate(cap, 2030, 2008, ppa_mw={"onwind": 20000})["summary"]["electrolyser_twh"]
     assert ppa > plain + 1
+
+
+def test_last_stage_cards_blocked(game):
+    """Cards without any effect in the last stage cannot be played there; policy cards still can."""
+    g, tid = game
+    t = g["teams"][tid]
+    assert core.set_influence(g, tid, "h2_grid", True) is None          # stage 1: fine
+    core.set_influence(g, tid, "h2_grid", False)
+    g["stage"] = 3
+    core.reset_draft(g, tid)
+    t["influence_tokens"] = 4
+    for key in ("h2_demo", "h2_grid", "grid_eu", "innovation"):
+        assert core.set_influence(g, tid, key, True)                    # refused with a reason
+        assert key not in t["draft"]["influence_new"]
+    for key in ("social", "resilience", "flex"):
+        assert core.set_influence(g, tid, key, True) is None
+    assert [k for _, _, keys in core.INFLUENCE_GROUPS for k in keys if k == "flex"] == ["flex"]
+    assert "flex" in core.INFLUENCE_GROUPS[0][2]                          # flexible demand is a policy card now
+
+
+def test_backlash_last_stage_halves_plan(game):
+    """Protests are drawn when the stage closes; in the last stage they stop half of what was planned (not built,
+    not paid), earlier they block the technology for the next stage. No point deductions any more."""
+    g, tid = game
+    t = g["teams"][tid]
+    g["cfg"]["backlash_rates_new"] = {k: (1.0 if k == "moderate" else 0.0) for k in g["cfg"]["backlash_rates_new"]}
+    g["cfg"]["backlash_rates_existing"] = {k: 0.0 for k in g["cfg"]["backlash_rates_existing"]}
+    g["stage"] = 3
+    core.reset_draft(g, tid)
+    core.change_build(g, tid, "onwind", 4)          # moderate risk -> certain protest with these rates
+    core.change_build(g, tid, "battery", 2)         # no risk
+    assert core.backlash_probability(g, tid, "onwind") == 1.0 and core.backlash_probability(g, tid, "battery") == 0
+    planned = core.portfolio(g, tid)["onwind"]      # the simulator (build phase) knows nothing about protests
+    per = core.mw_per_token(t, "onwind", 2045, g["cfg"])
+    core.close_stage(g)
+    assert t["draft"]["backlash"] == ["onwind"]
+    cap = core.portfolio(g, tid)
+    assert abs((planned - cap["onwind"]) - 2 * per) < 1
+    inv = next(i for i in core.stage_investments(g, tid) if i["tech"] == "onwind")
+    assert abs(inv["mw"] - 2 * per) < 1             # only the built half is paid
+    rec = core.apply_stage_result(g, tid, FAKE_SUMMARY)
+    assert rec["penalty"] == 0 and t["penalty"] == 0 and abs(rec["backlash_cut_mw"]["onwind"] - 2 * per) < 1
+    assert core.draw_backlash(g, tid) == ["onwind"]   # reproducible
+
+
+def test_plan_not_counted_twice_after_booking(game):
+    """After a stage is booked (results, and for good after the last stage) the draft is still there: the plan view
+    must show the booked result, not the result plus the plan again, and the start of the stage stays the start."""
+    g, tid = game
+    t = g["teams"][tid]
+    g["cfg"]["backlash_rates_new"] = {k: (1.0 if k == "moderate" else 0.0) for k in g["cfg"]["backlash_rates_new"]}
+    g["cfg"]["backlash_rates_existing"] = {k: 0.0 for k in g["cfg"]["backlash_rates_existing"]}
+    for stage in (0, 3):
+        g["stage"] = stage
+        core.start_stage(g)
+        t["blocked"] = []                                # the protest of stage 1 would block onshore wind
+        core.change_build(g, tid, "onwind", 4)          # certain protest; in the last stage half is not built
+        core.change_build(g, tid, "battery", 2)
+        if stage == 0:
+            assert core.set_influence(g, tid, "flex", True) is None   # works from this stage, not before
+        assert t["draft"]["build"]["onwind"] == 4
+        start = core.stage_start_cap(g, tid)
+        core.close_stage(g)
+        planned = core.portfolio(g, tid)                 # with the cut of the last stage
+        rec = core.apply_stage_result(g, tid, FAKE_SUMMARY)
+        core.finish_resolution(g)
+        for phase in ("results", "finished"):
+            g["phase"] = phase
+            after = core.portfolio(g, tid)
+            for k in ("onwind", "battery", "flex_shift"):
+                assert after[k] == pytest.approx(planned[k]) and after[k] == pytest.approx(rec["cap"][k], abs=0.1)
+                assert core.stage_start_cap(g, tid)[k] == pytest.approx(start[k])
+            assert core.plan_view(g, tid)["cap"]["onwind"] < t["cap"]["onwind"]   # the view starts from before
+        g["phase"] = "results"
+    core.next_stage(g)                                     # last stage: game over, the view stays
+    assert g["phase"] == "finished" and core.portfolio(g, tid)["onwind"] == pytest.approx(planned["onwind"])
+    g["stage"] = 1
+    core.start_stage(g)                                    # a new stage starts from the booked capacities
+    assert "stage_start" not in t and core.stage_start_cap(g, tid)["onwind"] > start["onwind"]
+
+
+def test_cost_parts_add_up(game):
+    g, tid = game
+    ev = core.evaluate(g, tid, FAKE_SUMMARY)
+    parts = core.cost_parts(FAKE_SUMMARY, ev["cost"])
+    assert abs(sum(parts.values()) - ev["cost"]["total_bn"]) < 1e-6
+
+
+def test_only_used_credit_costs_money(game):
+    """Credit tokens that were taken but not used cost nothing and are given back when the stage is closed."""
+    g, tid = game
+    d = g["teams"][tid]["draft"]
+    base = g["cfg"]["build_tokens"][0]
+    assert core.set_borrow(g, tid, 3) is None
+    core.change_build(g, tid, "onwind", base)
+    assert core.credit_used(g, tid) == 0 and core.tokens_left(g, tid) == 3
+    assert core.evaluate(g, tid, FAKE_SUMMARY)["cost"]["borrow_bn"] == 0
+    assert core.draft_summary(g, tid)["tokens_left"] == 0       # unused credit is no leftover build token
+    core.change_build(g, tid, "onwind", 2)
+    assert core.credit_used(g, tid) == 2 and core.evaluate(g, tid, FAKE_SUMMARY)["cost"]["borrow_bn"] > 0
+    core.close_stage(g)
+    assert d["borrow"] == 2 and core.tokens_left(g, tid) == 0
+
+
+def test_conversion_stays_at_full(game):
+    """Converting all new gas turbines still means all after turbines are added or taken back; a part stays a part."""
+    g, tid = game
+    t = g["teams"][tid]
+    t["influence_used"], t["h2_unlocked_from"], g["stage"] = {"h2_grid": 0}, 1, 1
+    core.start_stage(g)
+    core.change_build(g, tid, "gas_new", 1)
+    assert core.unconverted_mw(g, tid) == pytest.approx(core.max_convert(g, tid))
+    core.set_convert(g, tid, core.max_convert(g, tid) - 40)     # the slider only has steps of 0.1 GW
+    assert core.converts_all(g, tid) and core.unconverted_mw(g, tid) == 0
+    core.change_build(g, tid, "gas_new", 2)
+    assert t["draft"]["convert_mw"] == pytest.approx(core.max_convert(g, tid)) and core.unconverted_mw(g, tid) == 0
+    core.change_build(g, tid, "gas_new", -1)
+    assert t["draft"]["convert_mw"] == pytest.approx(core.max_convert(g, tid))
+    core.set_convert(g, tid, 5000)
+    core.change_build(g, tid, "gas_new", 1)
+    assert t["draft"]["convert_mw"] == 5000 and core.unconverted_mw(g, tid) > 1000
+
+
+def test_pv_existing_share(game):
+    g, tid = game
+    cap = core.portfolio(g, tid)
+    assert core.old_pv_share(g, tid, 0, cap)["solar_utility"] == pytest.approx(1.0)
+    core.change_build(g, tid, "solar_utility", 5)
+    share = core.old_pv_share(g, tid, 0, core.portfolio(g, tid))
+    assert 0 < share["solar_utility"] < 1 and share["solar_rooftop"] == pytest.approx(1.0)

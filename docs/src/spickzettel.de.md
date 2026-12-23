@@ -41,8 +41,9 @@ Seite 1: Vorbereitung und Erklär-Skript (ca. 9 Min.) · Seite 2: Spielverlauf, 
 <span class="where">👉 Tab „Einfluss“</span>
 
 - **{{ influence_start }} Token**, 1 pro Karte, jede Karte einmal; weitere Token je {{ influence_price }} Bau-Token
-- Links Politik: **wirkt sofort** · rechts Technik: **erst ab nächster Stufe**
+- Links Politik: **wirkt sofort** (auch Flexible Verbraucher) · rechts Infrastruktur: **erst ab nächster Stufe** – in der letzten Stufe gesperrt
 - **Wasserstoff nur mit Karte**: Demonstrationsprogramm = eigene Elektrolyse, Netz = Import
+- <span class="tip">💡 **Elektrolyse läuft nur mit Überschuss** aus eigenen neuen Wind- und Solaranlagen – ohne viel Wind und Sonne steht sie still</span>
 - **Flexible Verbraucher** und **Netzausbau Europa** sichern die Versorgung oft günstiger als neue Kraftwerke; **Klimaresilienz** halbiert Katastrophen
 
 <span class="tip">💡 Wasserstoff für 2040 → Karte **spätestens in Stufe 2**</span><br>
@@ -56,7 +57,7 @@ Seite 1: Vorbereitung und Erklär-Skript (ca. 9 Min.) · Seite 2: Spielverlauf, 
 - **{{ stages[0].tokens }} Token** à {{ token_bn }} Mrd. €; Kachel zeigt GW pro Token, ⓘ Details; **übrige verfallen**; Kredit bis +{{ borrow }} (+{{ borrow_pct }} % Kosten)
 - Investitionen zahlt ihr **in allen späteren Stufen** ab – deshalb steigen die Kostengrenzen
 - Alte Kraftwerke behalten oder stilllegen – **stilllegen ist endgültig**
-- Protest: neue Technik eine Stufe gesperrt (letzte Stufe −{{ penalty }} Punkte); altes Kraftwerk in der nächsten Stufe stillgelegt
+- Protest: neue Technik eine Stufe gesperrt (letzte Stufe: {{ backlash_cut }} % des Plans werden nicht gebaut); altes Kraftwerk in der nächsten Stufe stillgelegt
 - Ampeln = gesicherte Leistung gegen Spitzenlast: **grün ab +10 %** mit Speicher & Flex, **ab +30 %** mit Leitungen. **Start: beide rot** ({{ firm_start }} gegen {{ peak_start }} GW)
 - Aus den Folien – vier Antworten: **Speicher, gesicherte Leistung** (Bauen) · **Netze, Flexibilität** (Einflusskarten)
 
@@ -72,7 +73,7 @@ Seite 1: Vorbereitung und Erklär-Skript (ca. 9 Min.) · Seite 2: Spielverlauf, 
 <span class="where">👉 Tab „Simulator“, einmal rechnen lassen</span>
 
 - **{{ preset_sims }} Testläufe pro Stufe**, normales Wetter, ohne Zufall
-- Punkte, **nächste Punktgrenze**, 💡-Tipp – wie die echte Auswertung
+- Punkte, **Abstand zur Punktgrenze**, 💡-Tipp – wie die echte Auswertung
 - Knöpfe unterm Diagramm: **wichtige Wochen**; Klick auf „Warum?“-Zeile = passende Woche
 - **„Eure Testläufe“**: bester mit ★, **„Wiederherstellen“** holt seinen Plan zurück (kostet keinen Test)
 
@@ -124,7 +125,7 @@ Seite 1: Vorbereitung und Erklär-Skript (ca. 9 Min.) · Seite 2: Spielverlauf, 
 {% endfor %}
 - **Kasten „Moderation“** (nur auf der Spielleitungs-Seite): Ansagen, typische Fehler und **„Jetzt im Blick“** – wer noch nicht simuliert hat, viele Token übrig hat, zu wenig gesicherte Leistung hat.
 - **Ergebnisse (2–3 Min. je Stufe):** Pop-up mit den Ereignissen (Wetter, Verbrauch, Katastrophe, Proteste) vorlesen, Rangliste zeigen, **einen** Tipp herausgreifen. Optional „Woche abspielen“: die Katastrophenwoche im Zeitraffer.
-- **Am Ende:** „Spiel beenden & Siegerehrung“ → Treppchen und **Auswertung** (Wege der Teams, wichtige Entscheidungen, Fragen fürs Gespräch).
+- **Am Ende:** „Spiel beenden & Siegerehrung“ → Treppchen und **Auswertung** (Wege der Teams, Wind & Sonne, wofür Token und Geld ausgegeben wurden, wichtige Entscheidungen, Fragen fürs Gespräch) – auf dem Beamer **und auf jedem Team-Gerät** (Tab „Endstand“). Dort: **drucken / als PDF speichern** und **alle Ergebnisse als Excel**.
 
 ## Auswertung (ca. 9 Min.)
 

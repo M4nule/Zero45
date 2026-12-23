@@ -42,7 +42,7 @@ backlash_risk:
   gas: low
   biomass: low
   ror: none
-final_backlash_penalty: 2                # points per new technology with backlash in the last stage
+final_backlash_cut: 0.5                # last stage: share of the planned capacity of a technology that protests stop
 
 # Shared luck (same for all teams in a stage)
 weather_probabilities: {normal: 0.6, hard: 0.3, extreme: 0.1}   # normal 2008, difficult 1995, extreme winter 2009

@@ -26,12 +26,12 @@ def _code_keys() -> set[str]:
 
 def _table_keys() -> set[str]:
     """German texts kept in tables and translated when read (TDict, lists translated at the point of use)."""
-    from ptz.game import core, runner
+    from ptz.game import core, runner, tips
     from ptz.server import charts, rules, theme
     from ptz.server.player import build
     keys = set()
     for d in (core.LABELS, core.INFLUENCE, core.INFLUENCE_DETAIL, core.EVENT_TEXT, core.WEATHER_TEXT,
-              core.CO2_SOURCES, core.CO2_ADVICE, runner.SERIES_LABELS, theme.RISK_DE, theme.PHASE_DE):
+              tips.SOURCES, runner.SERIES_LABELS, theme.RISK_DE, theme.PHASE_DE):
         for k in d:
             v = dict.__getitem__(d, k)
             keys.update(v if isinstance(v, tuple) else (v,))
@@ -40,7 +40,12 @@ def _table_keys() -> set[str]:
     keys.update(theme.GROUPS_POS)
     keys.update(theme.GROUPS_NEG)
     keys.update(core.CAP_GROUPS)
-    keys.update(g for g, _ in core.INFLUENCE_GROUPS)
+    for g, when, _ in core.INFLUENCE_GROUPS:
+        keys.update((g, when))
+    for d in (core.NO_EFFECT_LAST, core.COST_PARTS):
+        keys.update(dict.__getitem__(d, k) for k in d)
+    keys.update(lab for lab, _, _ in charts.TOKEN_CATS)
+    keys.update(v[1] for v in charts.PATH_METRICS.values())   # units
     keys.update(list.__iter__(rules.STAGE_LABELS))
     for k, v in rules.GLOSSARY:
         keys.update((k, v))
@@ -62,8 +67,8 @@ def _table_keys() -> set[str]:
     keys.update(["Meiste Reserve-Einsätze", "Meiste Batterienutzung", "Meiste Abregelung",
                  "{0} TWh Reserve", "{0} TWh aus Batterien", "{0} TWh abgeregelt"])   # week buttons
     keys.update(["bearbeitet", "fertig gemeldet", "wird berechnet", "fertig", "Fehler"])    # team status
-    keys.update(["Bauen", "Einfluss", "Simulator", "Ergebnisse", "Verlauf", "Regeln"])       # tabs
-    keys.update(["Spielregeln", "Beitreten", "Team", "Einzelspiel", "Spielleitung", "Zero45"])  # page titles
+    keys.update(["Bauen", "Einfluss", "Simulator", "Ergebnisse", "Verlauf", "Regeln", "Endstand"])   # tabs
+    keys.update(["Spielregeln", "Beitreten", "Team", "Einzelspiel", "Spielleitung", "Zero45", "Auswertung"])  # page titles
     return keys
 
 
@@ -96,7 +101,7 @@ def test_default_is_german_and_numbers():
 
 def test_generated_texts_in_english():
     """Tips, events and labels produced by the game logic come out in English."""
-    from ptz.game import core
+    from ptz.game import core, tips
     cfg = core.default_config()
     summary = {"lole_hours": 12, "max_unserved_gw": 3.2, "co2_mt": 50.0, "clean_share": 70.0, "import_twh": 40,
                "generation_twh": {"gas": 60.0, "coal": 20.0}}
@@ -109,28 +114,24 @@ def test_generated_texts_in_english():
                     {"reliability": 5, "clean": 5, "cost": 1}):
             ev = {"points": pts, "clean_detail": {"share": 1, "co2": 3},
                   "cost": {"eur_per_mwh": 90, "capex_bn": 20, "fom_bn": 5, "opex_bn": 10}}
-            texts += core.stage_tip(cfg, 0, summary, ev)
+            texts += [tips.main_tip(summary, ev), tips.outlook(cfg, 0)]
     finally:
         i18n.reset_lang(tok)
     for x in texts:
         assert not GERMAN.search(x), x
 
 
-def test_simulator_tips_present_tense_and_no_minus_zero():
-    from ptz.game import core
-    cfg = core.default_config()
-    summary = {"lole_hours": 12, "max_unserved_gw": 3.2, "co2_mt": 50.0, "clean_share": 70.0, "import_twh": 40,
-               "generation_twh": {"gas": 60.0, "coal": 20.0}}
-    evs = [{"points": pts, "clean_detail": {"share": 1, "co2": 3}, "cost": {"eur_per_mwh": 90, "capex_bn": 20}}
-           for pts in ({"reliability": 2, "clean": 4, "cost": 4}, {"reliability": 5, "clean": 1, "cost": 5},
-                       {"reliability": 5, "clean": 5, "cost": 1})]
-    de_tips = [x for ev in evs for x in core.stage_tip(cfg, 0, summary, ev, sim=True)]
-    assert de_tips and all("kostet " in x and "kostete" not in x for x in de_tips), de_tips
+def test_no_minus_zero():
+    assert i18n.num(-0.0, 1) == "0,0" and i18n.num(-1234.5, 1) == "-1.234,5"
     tok = i18n.force_lang("en")
     try:
-        en_tips = [x for ev in evs for x in core.stage_tip(cfg, 0, summary, ev, sim=True)]
         assert i18n.num(-0.0, 1) == "0.0" and i18n.num(-0.004, 2) == "0.00" and i18n.num(-1.5, 1) == "-1.5"
     finally:
         i18n.reset_lang(tok)
-    assert all("costs the most" in x and " cost the most" not in x for x in en_tips), en_tips
-    assert i18n.num(-0.0, 1) == "0,0" and i18n.num(-1234.5, 1) == "-1.234,5"
+
+
+def test_teams_are_addressed_as_ihr():
+    """Player texts say "ihr", not "du", and use one word for protests."""
+    bad = re.compile(r"\b([Dd]u|[Dd]ein(e[mnrs]?)?|[Dd]ich|Gegenreaktion(en)?|Folgestufe|Kuppelleitung(en)?)\b")
+    hits = [k for k in EN if bad.search(k)]
+    assert not hits, hits
