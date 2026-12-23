@@ -15,6 +15,7 @@ import os
 import sys
 import time
 import warnings
+from collections.abc import Callable
 
 os.environ.setdefault("TQDM_DISABLE", "1")
 warnings.filterwarnings("ignore", category=FutureWarning)
@@ -220,13 +221,23 @@ class Event:
     demand_factor: float = 1.0
 
 
-def simulate(cap: dict, year: int, weather_year: int, demand_shock: float = 0.0,
-             event: Event | dict | None = None, biomass_energy_share: float = 1.0,
-             ppa_mw: dict | None = None) -> dict:
-    """Optimise hourly dispatch. cap: MW per CAP_KEYS. ppa_mw: MW of the team's newly built wind and solar plants
-    (onwind, offwind, solar_utility, solar_rooftop) that may supply the electrolysers like a supply contract.
-    Returns summary metrics and hourly dispatch (GW)."""
-    t0 = time.time()
+@dataclass
+class DispatchModel:
+    """One stage year, built but not solved: the network plus what the solver call and the results need."""
+    n: pypsa.Network
+    constraints: Callable      # constraints(n, snapshots): adds what PyPSA does not know (interconnector, load shifting)
+    cap: dict                  # MW per CAP_KEYS, complete
+    year: int
+    demand: np.ndarray         # MW per hour, with demand shock and event
+    pr: dict                   # profiles()
+    mc: dict                   # marginal_costs()
+    tp: dict | None            # trade_profiles(), None without trade
+
+
+def build_dispatch(cap: dict, year: int, weather_year: int, demand_shock: float = 0.0,
+                   event: Event | dict | None = None, biomass_energy_share: float = 1.0,
+                   ppa_mw: dict | None = None) -> DispatchModel:
+    """Build the hourly dispatch model without solving it (arguments: see simulate)."""
     a = assumptions()
     tech = a["technologies"]
     fb = a["fixed_blocks"]
@@ -383,19 +394,35 @@ def simulate(cap: dict, year: int, weather_year: int, demand_shock: float = 0.0,
             day_end = [h for h in range(23, HOURS, 24)]
             m.add_constraints(soc.sel(snapshot=day_end) == 0, name="flex_shift_daily")
 
+    return DispatchModel(n=n, constraints=extra_constraints, cap=cap, year=year, demand=demand, pr=pr, mc=mc, tp=tp)
+
+
+def solve_dispatch(d: DispatchModel) -> None:
+    """Solve a built model with HiGHS; the solution is stored in d.n. Raises RuntimeError without a usable solution."""
     # io_api="direct": hand the model to HiGHS in memory instead of writing an LP file - same results,
     # about a quarter less peak memory and faster (measured 1.47 -> 1.12 GB, 13.7 -> 10.2 s for a 2045 case)
     with _quiet_stdout():
-        status, cond = n.optimize(solver_name="highs", include_objective_constant=False, io_api="direct",
-                                  extra_functionality=extra_constraints,
-                                  solver_options={"log_to_console": False, "output_flag": False,
-                                                  "time_limit": SOLVER_TIME_LIMIT})
+        status, cond = d.n.optimize(solver_name="highs", include_objective_constant=False, io_api="direct",
+                                    extra_functionality=d.constraints,
+                                    solver_options={"log_to_console": False, "output_flag": False,
+                                                    "time_limit": SOLVER_TIME_LIMIT})
     # linopy reports a stop at the time limit as status "ok" (with an unusable solution): check the condition too
     if status != "ok" or str(cond) in ("time_limit", "iteration_limit", "terminated_by_limit"):
         raise RuntimeError(f"Optimisation failed: {status} / {cond}")
-    t_solve = time.time() - t0
-    res = _results(n, cap, year, demand, pr, mc, t_solve, tp)
-    del n
+
+
+def simulate(cap: dict, year: int, weather_year: int, demand_shock: float = 0.0,
+             event: Event | dict | None = None, biomass_energy_share: float = 1.0,
+             ppa_mw: dict | None = None) -> dict:
+    """Optimise hourly dispatch. cap: MW per CAP_KEYS. ppa_mw: MW of the team's newly built wind and solar plants
+    (onwind, offwind, solar_utility, solar_rooftop) that may supply the electrolysers like a supply contract.
+    Returns summary metrics and hourly dispatch (GW)."""
+    t0 = time.time()
+    d = build_dispatch(cap, year, weather_year, demand_shock, event, biomass_energy_share, ppa_mw)
+    solve_dispatch(d)
+    t_solve = time.time() - t0      # building and solving
+    res = _results(d.n, d.cap, d.year, d.demand, d.pr, d.mc, t_solve, d.tp)
+    del d      # the model has to be gone before the memory is handed back
     release_memory()
     return res
 

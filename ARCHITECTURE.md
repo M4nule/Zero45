@@ -15,7 +15,8 @@ ptz/engine/model.py        power system model (PyPSA + HiGHS), one year hour by 
 ```
 
 - **Engine** (`ptz/engine/model.py`): takes a portfolio, a weather year, a demand change and a disaster, and solves
-  8,760 hours. Knows nothing about the game.
+  8,760 hours. Knows nothing about the game. `simulate()` = `build_dispatch()` (model without solving) +
+  `solve_dispatch()` (HiGHS) + key figures.
 - **Game rules** (`ptz/game/core.py`): pure Python, no web code. A whole game is one dictionary, the *state*
   (settings, phase, stage, events, teams with plan, history, investments). Every change is a function on that
   dictionary (`add_team`, `change_build`, `set_influence`, `start_stage`, `book_stage` …). Most tests run here.
